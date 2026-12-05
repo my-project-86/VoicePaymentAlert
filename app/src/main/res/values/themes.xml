@@ -1,5 +1,5 @@
 <resources>
     <style name="Theme.VoicePaymentAlert" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#3B1368</item>
+        <item name="android:statusBarColor">#1E1B4B</item>
     </style>
 </resources>
