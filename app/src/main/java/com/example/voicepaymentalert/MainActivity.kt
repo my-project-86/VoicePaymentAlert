@@ -13,12 +13,15 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
 import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
@@ -26,7 +29,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tvStatusBadge: TextView
     private lateinit var tvTotalAmount: TextView
     private lateinit var tvTxnCount: TextView
-    private lateinit var historyContainer: LinearLayout
+    private lateinit var homeRecentContainer: LinearLayout
+    private lateinit var fullHistoryContainer: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,94 +42,120 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvStatusBadge = findViewById(R.id.tvStatusBadge)
         tvTotalAmount = findViewById(R.id.tvTotalAmount)
         tvTxnCount = findViewById(R.id.tvTxnCount)
-        historyContainer = findViewById(R.id.historyContainer)
+        homeRecentContainer = findViewById(R.id.homeRecentContainer)
+        fullHistoryContainer = findViewById(R.id.fullHistoryContainer)
 
-        val switchTelugu = findViewById<MaterialSwitch>(R.id.switchTelugu)
-        val switchChime = findViewById<MaterialSwitch>(R.id.switchChime)
+        val pageHome = findViewById<View>(R.id.pageHome)
+        val pageHistory = findViewById<View>(R.id.pageHistory)
+        val pageApps = findViewById<View>(R.id.pageApps)
+        val pageVoice = findViewById<View>(R.id.pageVoice)
+        val tvHeaderTitle = findViewById<TextView>(R.id.tvHeaderTitle)
 
-        switchTelugu.isChecked = prefs.getBoolean("telugu_mode", true)
-        switchChime.isChecked = prefs.getBoolean("chime_enabled", true)
-
-        switchTelugu.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("telugu_mode", isChecked).apply()
+        findViewById<BottomNavigationView>(R.id.bottomNav).setOnItemSelectedListener { item ->
+            pageHome.visibility = View.GONE
+            pageHistory.visibility = View.GONE
+            pageApps.visibility = View.GONE
+            pageVoice.visibility = View.GONE
+            when (item.itemId) {
+                R.id.nav_home -> { pageHome.visibility = View.VISIBLE; tvHeaderTitle.text = "Soundbox Pro" }
+                R.id.nav_history -> { pageHistory.visibility = View.VISIBLE; tvHeaderTitle.text = "Payment Ledger" }
+                R.id.nav_apps -> { pageApps.visibility = View.VISIBLE; tvHeaderTitle.text = "Payment Sources" }
+                R.id.nav_voice -> { pageVoice.visibility = View.VISIBLE; tvHeaderTitle.text = "Voice Studio" }
+            }
+            true
         }
-        switchChime.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("chime_enabled", isChecked).apply()
+
+        val tvSoundboxState = findViewById<TextView>(R.id.tvSoundboxState)
+        val swMaster = findViewById<MaterialSwitch>(R.id.switchMasterSoundbox)
+        swMaster.isChecked = prefs.getBoolean("master_enabled", true)
+        tvSoundboxState.text = if (swMaster.isChecked) "Speaker ON" else "Muted"
+        swMaster.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("master_enabled", checked).apply()
+            tvSoundboxState.text = if (checked) "Speaker ON" else "Muted"
+            tvSoundboxState.setTextColor(if (checked) Color.parseColor("#34D399") else Color.parseColor("#F87171"))
+        }
+
+        bindSwitch(R.id.swPhonePe, "allow_phonepe", true)
+        bindSwitch(R.id.swGpay, "allow_gpay", true)
+        bindSwitch(R.id.swPaytm, "allow_paytm", true)
+        bindSwitch(R.id.swSms, "allow_sms", true)
+        bindSwitch(R.id.swOfficialSmsOnly, "official_sms_only", false)
+        bindSwitch(R.id.switchTelugu, "telugu_mode", true)
+        bindSwitch(R.id.switchChime, "chime_enabled", true)
+        bindSwitch(R.id.switchAnnounceSource, "announce_source", true)
+
+        val sliderSpeed = findViewById<Slider>(R.id.sliderSpeed)
+        sliderSpeed.value = prefs.getFloat("voice_speed", 1.0f)
+        sliderSpeed.addOnChangeListener { _, value, _ ->
+            prefs.edit().putFloat("voice_speed", value).apply()
         }
 
         findViewById<MaterialButton>(R.id.btnPermission).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-
-        findViewById<MaterialButton>(R.id.btnTestVoice).setOnClickListener {
-            playAlert(500.0, switchTelugu.isChecked, switchChime.isChecked)
-        }
-
-        findViewById<TextView>(R.id.btnClearHistory).setOnClickListener {
+        findViewById<MaterialButton>(R.id.btnTestVoice).setOnClickListener { playTestAlert() }
+        findViewById<MaterialButton>(R.id.btnPreviewVoiceStudio).setOnClickListener { playTestAlert() }
+        findViewById<MaterialButton>(R.id.btnClearHistory).setOnClickListener {
             prefs.edit().putFloat("today_total", 0f).putInt("today_count", 0).putString("history_log", "").apply()
             refreshDashboard()
         }
     }
 
+    private fun bindSwitch(id: Int, key: String, def: Boolean) {
+        val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
+        val sw = findViewById<MaterialSwitch>(id)
+        sw.isChecked = prefs.getBoolean(key, def)
+        sw.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean(key, checked).apply()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        updatePermissionBadge()
+        val enabled = isNotificationServiceEnabled()
+        tvStatusBadge.text = if (enabled) "● LIVE" else "● SETUP NEEDED"
+        tvStatusBadge.setTextColor(if (enabled) Color.parseColor("#065F46") else Color.parseColor("#991B1B"))
+        tvStatusBadge.background.setTint(if (enabled) Color.parseColor("#D1FAE5") else Color.parseColor("#FEE2E2"))
         refreshDashboard()
     }
 
-    private fun updatePermissionBadge() {
-        val enabled = isNotificationServiceEnabled()
-        tvStatusBadge.text = if (enabled) "● ACTIVE" else "● PERMISSION NEEDED"
-        tvStatusBadge.setTextColor(if (enabled) Color.parseColor("#065F46") else Color.parseColor("#991B1B"))
-        tvStatusBadge.background.setTint(if (enabled) Color.parseColor("#D1FAE5") else Color.parseColor("#FEE2E2"))
-    }
-
     private fun isNotificationServiceEnabled(): Boolean {
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        if (!TextUtils.isEmpty(flat)) {
-            val names = flat.split(":")
-            for (name in names) {
-                val cn = ComponentName.unflattenFromString(name)
-                if (cn != null && TextUtils.equals(packageName, cn.packageName)) return true
-            }
-        }
-        return false
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
+        return flat.split(":").any { ComponentName.unflattenFromString(it)?.packageName == packageName }
     }
 
     private fun refreshDashboard() {
         val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
-        val total = prefs.getFloat("today_total", 0f)
-        val count = prefs.getInt("today_count", 0)
-        val log = prefs.getString("history_log", "") ?: ""
+        tvTotalAmount.text = String.format(Locale.US, "₹ %.2f", prefs.getFloat("today_total", 0f))
+        tvTxnCount.text = "${prefs.getInt("today_count", 0)} Transactions Today"
+        val entries = (prefs.getString("history_log", "") ?: "").split("\n").filter { it.isNotBlank() }
 
-        tvTotalAmount.text = String.format(Locale.US, "₹ %.2f", total)
-        tvTxnCount.text = "$count Payments Today"
+        populateList(homeRecentContainer, entries.take(4))
+        populateList(fullHistoryContainer, entries)
+    }
 
-        historyContainer.removeAllViews()
-        if (log.isEmpty()) {
-            val emptyTv = TextView(this).apply {
-                text = "No payments received yet today."
-                setTextColor(Color.parseColor("#6B7280"))
-                textSize = 13f
+    private fun populateList(container: LinearLayout, entries: List<String>) {
+        container.removeAllViews()
+        if (entries.isEmpty()) {
+            val tv = TextView(this).apply {
+                text = "No transactions recorded yet."
+                setTextColor(Color.parseColor("#64748B"))
                 setPadding(8, 24, 8, 24)
             }
-            historyContainer.addView(emptyTv)
+            container.addView(tv)
             return
         }
-
-        log.split("\n").filter { it.isNotBlank() }.forEach { entry ->
+        entries.forEach { entry ->
             val parts = entry.split("|")
             if (parts.size == 3) {
                 val card = MaterialCardView(this).apply {
                     radius = 32f
                     cardElevation = 1f
                     setCardBackgroundColor(Color.WHITE)
-                    val params = LinearLayout.LayoutParams(
+                    layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    )
-                    params.bottomMargin = 20
-                    layoutParams = params
+                    ).apply { bottomMargin = 20 }
                 }
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -136,37 +166,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     orientation = LinearLayout.VERTICAL
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 }
-                val titleTv = TextView(this).apply {
+                left.addView(TextView(this).apply {
                     text = parts[0]
-                    setTextColor(Color.parseColor("#111827"))
-                    textSize = 14f
+                    setTextColor(Color.parseColor("#0F172A"))
+                    textSize = 15f
                     setTypeface(null, android.graphics.Typeface.BOLD)
-                }
-                val timeTv = TextView(this).apply {
+                })
+                left.addView(TextView(this).apply {
                     text = parts[1]
-                    setTextColor(Color.parseColor("#6B7280"))
+                    setTextColor(Color.parseColor("#64748B"))
                     textSize = 12f
-                }
-                val amtTv = TextView(this).apply {
+                })
+                row.addView(left)
+                row.addView(TextView(this).apply {
                     text = "+ ₹ ${parts[2]}"
                     setTextColor(Color.parseColor("#059669"))
                     textSize = 16f
                     setTypeface(null, android.graphics.Typeface.BOLD)
-                }
-                left.addView(titleTv)
-                left.addView(timeTv)
-                row.addView(left)
-                row.addView(amtTv)
+                })
                 card.addView(row)
-                historyContainer.addView(card)
+                container.addView(card)
             }
         }
     }
 
-    private fun playAlert(amount: Double, isTelugu: Boolean, playChime: Boolean) {
-        val cleanAmt = if (amount % 1.0 == 0.0) amount.toInt().toString() else amount.toString()
-        val msg = if (isTelugu) "మీ ఖాతాలో $cleanAmt రూపాయలు జమ అయ్యాయి" else "Received $cleanAmt rupees"
+    private fun playTestAlert() {
+        val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
+        val isTelugu = prefs.getBoolean("telugu_mode", true)
+        val playChime = prefs.getBoolean("chime_enabled", true)
+        val withSrc = prefs.getBoolean("announce_source", true)
+        val speed = prefs.getFloat("voice_speed", 1.0f)
+
+        val msg = when {
+            isTelugu && withSrc -> "ఫోన్ పే లో 500 రూపాయలు జమ అయ్యాయి"
+            isTelugu -> "మీ ఖాతాలో 500 రూపాయలు జమ అయ్యాయి"
+            withSrc -> "Received 500 rupees on PhonePe"
+            else -> "Received 500 rupees"
+        }
         tts?.language = if (isTelugu) Locale("te", "IN") else Locale("en", "IN")
+        tts?.setSpeechRate(speed)
 
         if (playChime) {
             ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100).startTone(ToneGenerator.TONE_PROP_ACK, 300)
@@ -179,9 +217,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale("te", "IN")
-        }
+        if (status == TextToSpeech.SUCCESS) tts?.language = Locale("te", "IN")
     }
 
     override fun onDestroy() {
