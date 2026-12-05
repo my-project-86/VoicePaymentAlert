@@ -2,25 +2,20 @@ package com.ramu.voicealert
 
 import android.content.Context
 import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.speech.tts.TextToSpeech
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.regex.Pattern
 
 class PaymentNotificationService : NotificationListenerService(), TextToSpeech.OnInitListener {
-
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
-
-    private val allowedPackages = setOf(
-        "com.phonepe.app",
-        "com.google.android.apps.nbu.paisa.user",
-        "net.one97.paytm",
-        "in.org.npci.upiapp",
-        "com.android.mms",
-        "com.google.android.apps.messaging"
-    )
 
     override fun onCreate() {
         super.onCreate()
@@ -28,55 +23,105 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val prefs = getSharedPreferences("VoiceAlertPrefs", Context.MODE_PRIVATE)
-            val lang = prefs.getString("lang", "en_IN") ?: "en_IN"
-            val locale = if (lang == "te_IN") Locale("te", "IN") else Locale("en", "IN")
-            tts?.language = locale
-            isTtsReady = true
-        }
+        if (status == TextToSpeech.SUCCESS) isTtsReady = true
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        val packageName = sbn?.packageName ?: return
-        if (!allowedPackages.contains(packageName)) return
+        val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("master_enabled", true)) return
+
+        val pkg = sbn?.packageName ?: return
+        val isPhonePe = pkg == "com.phonepe.app"
+        val isGpay = pkg == "com.google.android.apps.nbu.paisa.user"
+        val isPaytm = pkg == "net.one97.paytm"
+        val isSms = pkg == "com.google.android.apps.messaging" || pkg == "com.android.mms" || pkg == "com.samsung.android.messaging"
+
+        if (isPhonePe && !prefs.getBoolean("allow_phonepe", true)) return
+        if (isGpay && !prefs.getBoolean("allow_gpay", true)) return
+        if (isPaytm && !prefs.getBoolean("allow_paytm", true)) return
+        if (isSms && !prefs.getBoolean("allow_sms", true)) return
+        if (!isPhonePe && !isGpay && !isPaytm && !isSms) return
 
         val extras = sbn.notification?.extras ?: return
         val title = extras.getString("android.title") ?: ""
         val text = extras.getCharSequence("android.text")?.toString() ?: ""
-        val fullMessage = "$title $text".lowercase()
 
-        val creditKeywords = listOf("received", "credited", "paid you", "sent you", "deposited")
-        if (creditKeywords.none { fullMessage.contains(it) }) return
+        if (isSms && prefs.getBoolean("official_sms_only", false)) {
+            if (!title.matches(Regex("^[A-Za-z]{2}-[A-Za-z0-9]{4,8}$"))) return
+        }
 
-        val amount = extractAmount("$title $text") ?: return
-        speakAlert(amount)
-    }
+        val fullMsg = "$title $text"
+        val lower = fullMsg.lowercase(Locale.ROOT)
+        val isCredit = lower.contains("credited") || lower.contains("received") || lower.contains("deposited") || lower.contains("paid you")
+        val isDebit = lower.contains("debited") || lower.contains("sent") || lower.contains("paid to") || lower.contains("withdrawn")
+        if (!isCredit || isDebit) return
 
-    private fun extractAmount(message: String): String? {
-        val pattern = Pattern.compile("(?:Rs\\.?|INR|₹)\\s*(\\d+(?:,\\d+)*(?:\\.\\d{1,2})?)", Pattern.CASE_INSENSITIVE)
-        val matcher = pattern.matcher(message)
-        return if (matcher.find()) {
-            matcher.group(1)?.replace(",", "")
-        } else {
-            null
+        val matcher = Pattern.compile("(?:rs\\.?|inr|₹)\\s*([0-9,]+(?:\\.[0-9]{1,2})?)", Pattern.CASE_INSENSITIVE).matcher(fullMsg)
+        if (matcher.find()) {
+            val amount = matcher.group(1)?.replace(",", "")?.toDoubleOrNull() ?: return
+            if (amount <= 0) return
+
+            val sourceLabel = when {
+                isPhonePe -> "PhonePe"
+                isGpay -> "Google Pay"
+                isPaytm -> "Paytm"
+                else -> if (title.isNotBlank()) title else "Bank SMS"
+            }
+
+            saveTransaction(sourceLabel, amount)
+            announce(sourceLabel, amount)
         }
     }
 
-    private fun speakAlert(amount: String) {
+    private fun saveTransaction(source: String, amount: Double) {
+        val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
+        val newTotal = prefs.getFloat("today_total", 0f) + amount.toFloat()
+        val newCount = prefs.getInt("today_count", 0) + 1
+        val time = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
+        val formattedAmt = String.format(Locale.US, "%.2f", amount)
+        val oldLog = prefs.getString("history_log", "") ?: ""
+        val updatedLog = "$source|$time|$formattedAmt\n$oldLog".lines().take(50).joinToString("\n")
+
+        prefs.edit()
+            .putFloat("today_total", newTotal)
+            .putInt("today_count", newCount)
+            .putString("history_log", updatedLog)
+            .apply()
+    }
+
+    private fun announce(source: String, amount: Double) {
         if (!isTtsReady) return
-        val prefs = getSharedPreferences("VoiceAlertPrefs", Context.MODE_PRIVATE)
-        val template = prefs.getString("template", "Mee account lo {amount} rupees paddai") ?: "Mee account lo {amount} rupees paddai"
-        val maxVol = prefs.getBoolean("max_vol", true)
+        val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
+        val isTelugu = prefs.getBoolean("telugu_mode", true)
+        val playChime = prefs.getBoolean("chime_enabled", true)
+        val withSrc = prefs.getBoolean("announce_source", true)
+        val speed = prefs.getFloat("voice_speed", 1.0f)
 
-        if (maxVol) {
-            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, max, 0)
+        val cleanAmt = if (amount % 1.0 == 0.0) amount.toInt().toString() else amount.toString()
+        val teluguSrc = when (source) {
+            "PhonePe" -> "ఫోన్ పే లో"
+            "Google Pay" -> "గూగుల్ పే లో"
+            "Paytm" -> "పేటీఎం లో"
+            else -> "మీ ఖాతాలో"
+        }
+        val speech = when {
+            isTelugu && withSrc -> "$teluguSrc $cleanAmt రూపాయలు జమ అయ్యాయి"
+            isTelugu -> "మీ ఖాతాలో $cleanAmt రూపాయలు జమ అయ్యాయి"
+            withSrc -> "Received $cleanAmt rupees on $source"
+            else -> "Received $cleanAmt rupees"
         }
 
-        val finalSpeech = template.replace("{amount}", amount)
-        tts?.speak(finalSpeech, TextToSpeech.QUEUE_FLUSH, null, "PAYMENT_ALERT")
+        tts?.language = if (isTelugu) Locale("te", "IN") else Locale("en", "IN")
+        tts?.setSpeechRate(speed)
+
+        if (playChime) {
+            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100).startTone(ToneGenerator.TONE_PROP_ACK, 300)
+            Handler(Looper.getMainLooper()).postDelayed({
+                tts?.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "pay_alert")
+            }, 350)
+        } else {
+            tts?.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "pay_alert")
+        }
     }
 
     override fun onDestroy() {
