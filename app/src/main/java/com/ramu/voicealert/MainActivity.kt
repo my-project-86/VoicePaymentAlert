@@ -3,7 +3,6 @@ package com.ramu.voicealert
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color as AndroidColor
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -14,7 +13,10 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,13 +31,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -43,9 +52,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import java.util.Locale
 
 val PrimaryDarkIndigo = Color(0xFF1E1B4B)
+val AccentNavy = Color(0xFF3730A3)
 val LightSurfaceBg = Color(0xFFF4F5FA)
 val EmeraldMint = Color(0xFF10B981)
-val AccentNavy = Color(0xFF4338CA)
+val WarmAmber = Color(0xFFF59E0B)
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
@@ -123,6 +133,7 @@ fun MetropolisUI(onPlayTest: () -> Unit) {
                 totalAmount = prefs.getFloat("today_total", 0f)
                 txnCount = prefs.getInt("today_count", 0)
                 historyList = loadHistory(prefs)
+                masterOn = prefs.getBoolean("master_enabled", true)
             }
         }
         lifecycleOwner.lifecycle.addObserver(obs)
@@ -137,7 +148,7 @@ fun MetropolisUI(onPlayTest: () -> Unit) {
                     Triple("Home", Icons.Rounded.Home, 0),
                     Triple("Ledger", Icons.Rounded.ReceiptLong, 1),
                     Triple("Sources", Icons.Rounded.Apps, 2),
-                    Triple("Voice", Icons.Rounded.GraphicEq, 3)
+                    Triple("Settings", Icons.Rounded.Tune, 3)
                 )
                 items.forEach { (label, icon, idx) ->
                     NavigationBarItem(
@@ -160,10 +171,6 @@ fun MetropolisUI(onPlayTest: () -> Unit) {
                 0 -> HomeMetropolis(
                     isPermissionOk = isPermissionOk,
                     masterOn = masterOn,
-                    onMasterToggle = {
-                        masterOn = it
-                        prefs.edit().putBoolean("master_enabled", it).apply()
-                    },
                     totalAmount = totalAmount,
                     txnCount = txnCount,
                     recentTxns = historyList.take(6),
@@ -181,8 +188,70 @@ fun MetropolisUI(onPlayTest: () -> Unit) {
                     }
                 )
                 2 -> SourcesScreen(prefs)
-                3 -> VoiceStudioScreen(prefs, onPlayTest)
+                3 -> VoiceStudioScreen(
+                    prefs = prefs,
+                    masterOn = masterOn,
+                    onMasterToggle = {
+                        masterOn = it
+                        prefs.edit().putBoolean("master_enabled", it).apply()
+                    },
+                    onTest = onPlayTest
+                )
             }
+        }
+    }
+}
+
+@Composable
+fun CustomSoundboxEmblem(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(62.dp)
+            .clip(CircleShape)
+            .background(Color.White)
+            .padding(4.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(PrimaryDarkIndigo, AccentNavy, Color(0xFF4F46E5))
+                )
+            )
+            .border(1.5.dp, WarmAmber.copy(alpha = 0.65f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(34.dp)) {
+            val w = size.width
+            val h = size.height
+            // Outer sound wave arcs
+            drawArc(
+                color = EmeraldMint,
+                startAngle = -45f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(w * 0.12f, h * 0.12f),
+                size = Size(w * 0.76f, h * 0.76f),
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = WarmAmber,
+                startAngle = 135f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(w * 0.12f, h * 0.12f),
+                size = Size(w * 0.76f, h * 0.76f),
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+            // Center speaker grill + rupee dot
+            drawCircle(
+                color = Color.White,
+                radius = w * 0.22f,
+                center = Offset(w / 2f, h / 2f)
+            )
+            drawCircle(
+                color = PrimaryDarkIndigo,
+                radius = w * 0.09f,
+                center = Offset(w / 2f, h / 2f)
+            )
         }
     }
 }
@@ -191,7 +260,6 @@ fun MetropolisUI(onPlayTest: () -> Unit) {
 fun HomeMetropolis(
     isPermissionOk: Boolean,
     masterOn: Boolean,
-    onMasterToggle: (Boolean) -> Unit,
     totalAmount: Float,
     txnCount: Int,
     recentTxns: List<Triple<String, String, String>>,
@@ -201,8 +269,8 @@ fun HomeMetropolis(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "badgePulse")
     val badgeScale by infiniteTransition.animateFloat(
-        initialValue = 0.95f, targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulseScale"
+        initialValue = 0.92f, targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "pulseScale"
     )
 
     LazyColumn(
@@ -210,118 +278,226 @@ fun HomeMetropolis(
         contentPadding = PaddingValues(bottom = 20.dp)
     ) {
         item {
-            Box {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Textured Royal Indigo Curved Header
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
+                        .height(195.dp)
+                        .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
                         .background(
-                            Brush.verticalGradient(listOf(PrimaryDarkIndigo, AccentNavy)),
-                            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
+                            Brush.linearGradient(
+                                listOf(Color(0xFF141138), PrimaryDarkIndigo, AccentNavy)
+                            )
                         )
-                        .padding(horizontal = 20.dp, vertical = 18.dp)
                 ) {
+                    // Geometric & Dot Matrix Texture Canvas
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val w = size.width
+                        val h = size.height
+
+                        // Concentric decorative radar rings on top-right
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.045f),
+                            radius = w * 0.42f,
+                            center = Offset(w * 0.92f, h * 0.15f),
+                            style = Stroke(width = 1.5.dp.toPx())
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.035f),
+                            radius = w * 0.28f,
+                            center = Offset(w * 0.92f, h * 0.15f),
+                            style = Stroke(width = 1.5.dp.toPx())
+                        )
+                        drawCircle(
+                            color = EmeraldMint.copy(alpha = 0.07f),
+                            radius = w * 0.16f,
+                            center = Offset(w * 0.92f, h * 0.15f)
+                        )
+
+                        // Subtle dot matrix grid on left
+                        val step = 18.dp.toPx()
+                        for (x in 1..7) {
+                            for (y in 1..6) {
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.06f),
+                                    radius = 1.3.dp.toPx(),
+                                    center = Offset(x * step, y * step)
+                                )
+                            }
+                        }
+                    }
+
+                    // Header Title Bar (No ON/OFF Switch here)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 20.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.15f)),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = Color.White)
+                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = EmeraldMint, modifier = Modifier.size(22.dp))
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Smart Soundbox", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Smart Soundbox", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Instant UPI Voice Ledger", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
+                        }
+
+                        // Clean Status Pill
+                        val isLive = isPermissionOk && masterOn
+                        Surface(
+                            color = if (isLive) EmeraldMint.copy(alpha = 0.18f) else Color(0xFFEF4444).copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isLive) EmeraldMint.copy(alpha = 0.5f) else Color(0xFFF87171).copy(alpha = 0.5f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(7.dp)
-                                        .scale(if (isPermissionOk && masterOn) badgeScale else 1f)
+                                        .scale(if (isLive) badgeScale else 1f)
                                         .clip(CircleShape)
-                                        .background(if (isPermissionOk && masterOn) EmeraldMint else Color(0xFFFF4D4D))
+                                        .background(if (isLive) EmeraldMint else Color(0xFFF87171))
                                 )
-                                Spacer(Modifier.width(5.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (!isPermissionOk) "SETUP REQUIRED" else if (masterOn) "ACTIVE" else "MUTED",
-                                    color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                                    text = if (!isPermissionOk) "SETUP" else if (masterOn) "LIVE" else "MUTED",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
-                        Switch(
-                            checked = masterOn,
-                            onCheckedChange = onMasterToggle,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = EmeraldMint,
-                                uncheckedThumbColor = Color.LightGray,
-                                uncheckedTrackColor = Color.DarkGray
-                            )
-                        )
                     }
                 }
 
-                Card(
+                // Upgraded Floating Hero Card + Full Emblem Badge
+                Box(
                     modifier = Modifier
-                        .padding(top = 90.dp, start = 18.dp, end = 18.dp)
-                        .fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(8.dp)
+                        .padding(top = 84.dp, start = 18.dp, end = 18.dp)
+                        .fillMaxWidth()
                 ) {
-                    Box {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .offset(y = (-16).dp)
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(PrimaryDarkIndigo),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.Storefront, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                        }
-
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 30.dp)
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 22.dp),
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFFAFBFD), Color.White)
+                                    )
+                                )
+                                .padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                "TODAY'S RECEIVED",
-                                color = Color.Gray,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                String.format(Locale.US, "₹ %,.2f", totalAmount),
-                                color = PrimaryDarkIndigo,
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(10.dp))
                             Surface(
-                                color = EmeraldMint.copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(12.dp)
+                                color = PrimaryDarkIndigo.copy(alpha = 0.06f),
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    "$txnCount Payments Today",
-                                    color = EmeraldMint,
-                                    fontSize = 12.sp,
+                                    "TODAY'S COLLECTION",
+                                    color = AccentNavy,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    letterSpacing = 1.2.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
+                            }
+
+                            Spacer(Modifier.height(10.dp))
+
+                            // Modern Split-Style Currency Display
+                            val wholePart = String.format(Locale.US, "%,d", totalAmount.toInt())
+                            val decimalPart = String.format(Locale.US, ".%02d", ((totalAmount - totalAmount.toInt()) * 100).toInt())
+
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = EmeraldMint, fontSize = 26.sp, fontWeight = FontWeight.Bold)) {
+                                        append("₹ ")
+                                    }
+                                    withStyle(SpanStyle(color = PrimaryDarkIndigo, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)) {
+                                        append(wholePart)
+                                    }
+                                    withStyle(SpanStyle(color = Color(0xFF94A3B8), fontSize = 24.sp, fontWeight = FontWeight.Bold)) {
+                                        append(decimalPart)
+                                    }
+                                }
+                            )
+
+                            Spacer(Modifier.height(14.dp))
+
+                            // Bottom Metric Strip inside Card
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFFF1F5F9))
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(EmeraldMint.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.SouthWest, contentDescription = null, tint = EmeraldMint, modifier = Modifier.size(14.dp))
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "$txnCount Payments Today",
+                                        color = Color(0xFF1E293B),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                // Mini Equalizer Accent Bars
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    listOf(8.dp, 14.dp, 10.dp, 16.dp, 9.dp).forEachIndexed { i, barH ->
+                                        Box(
+                                            modifier = Modifier
+                                                .width(3.dp)
+                                                .height(barH)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(if (i % 2 == 0) EmeraldMint else AccentNavy)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
+
+                    // Custom Multi-Layer Emblem Badge centered cleanly on top edge
+                    CustomSoundboxEmblem(
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
                 }
             }
         }
@@ -338,7 +514,7 @@ fun HomeMetropolis(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("System Access Off", fontWeight = FontWeight.Bold, color = Color(0xFFB71C1C), fontSize = 13.sp)
-                            Text("Enable Notifications logic for Soundbox", color = Color(0xFFC62828), fontSize = 11.sp)
+                            Text("Enable Notification Access for Soundbox", color = Color(0xFFC62828), fontSize = 11.sp)
                         }
                         Button(
                             onClick = onOpenPermission,
@@ -502,13 +678,43 @@ fun SourcesScreen(prefs: android.content.SharedPreferences) {
 }
 
 @Composable
-fun VoiceStudioScreen(prefs: android.content.SharedPreferences, onTest: () -> Unit) {
+fun VoiceStudioScreen(
+    prefs: android.content.SharedPreferences,
+    masterOn: Boolean,
+    onMasterToggle: (Boolean) -> Unit,
+    onTest: () -> Unit
+) {
     var speed by remember { mutableFloatStateOf(prefs.getFloat("voice_speed", 1.0f)) }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().background(Color.White).padding(18.dp)) {
-            Text("Voice Configuration Studio", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+            Text("Soundbox & Voice Settings", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Master Soundbox Power Switch moved here from Dashboard
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = PrimaryDarkIndigo)
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Master Soundbox Speaker", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                        Text(
+                            if (masterOn) "Voice announcements are active" else "Soundbox is currently muted",
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.75f)
+                        )
+                    }
+                    Switch(
+                        checked = masterOn,
+                        onCheckedChange = onMasterToggle,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = EmeraldMint
+                        )
+                    )
+                }
+            }
+
             ToggleBlock(prefs, "telugu_mode", "Telugu Audio Voice (తెలుగు)", "Sound notifications in regional Telugu", true)
             ToggleBlock(prefs, "chime_enabled", "Melody Bell Sound", "Play sweet notification bell tone chime", true)
             ToggleBlock(prefs, "announce_source", "State Source Info", "Mention gateway (PhonePe lo, Paytm lo etc)", true)
