@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -55,7 +54,8 @@ val PrimaryDarkIndigo = Color(0xFF1E1B4B)
 val AccentNavy = Color(0xFF3730A3)
 val LightSurfaceBg = Color(0xFFF4F5FA)
 val EmeraldMint = Color(0xFF10B981)
-val WarmAmber = Color(0xFFF59E0B)
+val EmblemBgDark = Color(0xFF13112E)
+val EmblemGold = Color(0xFFEAB308)
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
@@ -204,53 +204,73 @@ fun MetropolisUI(onPlayTest: () -> Unit) {
 
 @Composable
 fun CustomSoundboxEmblem(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(62.dp)
-            .clip(CircleShape)
-            .background(Color.White)
-            .padding(4.dp)
-            .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(PrimaryDarkIndigo, AccentNavy, Color(0xFF4F46E5))
-                )
-            )
-            .border(1.5.dp, WarmAmber.copy(alpha = 0.65f), CircleShape),
-        contentAlignment = Alignment.Center
+    Surface(
+        modifier = modifier.size(66.dp),
+        shape = CircleShape,
+        color = Color.White,
+        shadowElevation = 6.dp
     ) {
-        Canvas(modifier = Modifier.size(34.dp)) {
-            val w = size.width
-            val h = size.height
-            // Outer sound wave arcs
-            drawArc(
-                color = EmeraldMint,
-                startAngle = -45f,
-                sweepAngle = 90f,
-                useCenter = false,
-                topLeft = Offset(w * 0.12f, h * 0.12f),
-                size = Size(w * 0.76f, h * 0.76f),
-                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawArc(
-                color = WarmAmber,
-                startAngle = 135f,
-                sweepAngle = 90f,
-                useCenter = false,
-                topLeft = Offset(w * 0.12f, h * 0.12f),
-                size = Size(w * 0.76f, h * 0.76f),
-                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-            )
-            // Center speaker grill + rupee dot
-            drawCircle(
-                color = Color.White,
-                radius = w * 0.22f,
-                center = Offset(w / 2f, h / 2f)
-            )
-            drawCircle(
-                color = PrimaryDarkIndigo,
-                radius = w * 0.09f,
-                center = Offset(w / 2f, h / 2f)
+        Box(
+            modifier = Modifier
+                .padding(5.dp)
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(EmblemBgDark),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val strokeInner = 2.1.dp.toPx()
+                val strokeOuter = 2.1.dp.toPx()
+
+                // Left inner & outer emerald soundwaves
+                drawArc(
+                    color = EmeraldMint,
+                    startAngle = 140f,
+                    sweepAngle = 80f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.19f, h * 0.24f),
+                    size = Size(w * 0.62f, h * 0.52f),
+                    style = Stroke(width = strokeInner, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = EmeraldMint,
+                    startAngle = 135f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.10f, h * 0.16f),
+                    size = Size(w * 0.80f, h * 0.68f),
+                    style = Stroke(width = strokeOuter, cap = StrokeCap.Round)
+                )
+
+                // Right inner & outer emerald soundwaves
+                drawArc(
+                    color = EmeraldMint,
+                    startAngle = -40f,
+                    sweepAngle = 80f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.19f, h * 0.24f),
+                    size = Size(w * 0.62f, h * 0.52f),
+                    style = Stroke(width = strokeInner, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = EmeraldMint,
+                    startAngle = -45f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.10f, h * 0.16f),
+                    size = Size(w * 0.80f, h * 0.68f),
+                    style = Stroke(width = strokeOuter, cap = StrokeCap.Round)
+                )
+            }
+
+            // Center Gold Rupee Symbol
+            Text(
+                text = "₹",
+                color = EmblemGold,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.ExtraBold
             )
         }
     }
@@ -291,12 +311,10 @@ fun HomeMetropolis(
                             )
                         )
                 ) {
-                    // Geometric & Dot Matrix Texture Canvas
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
 
-                        // Concentric decorative radar rings on top-right
                         drawCircle(
                             color = Color.White.copy(alpha = 0.045f),
                             radius = w * 0.42f,
@@ -315,7 +333,6 @@ fun HomeMetropolis(
                             center = Offset(w * 0.92f, h * 0.15f)
                         )
 
-                        // Subtle dot matrix grid on left
                         val step = 18.dp.toPx()
                         for (x in 1..7) {
                             for (y in 1..6) {
@@ -328,7 +345,6 @@ fun HomeMetropolis(
                         }
                     }
 
-                    // Header Title Bar (No ON/OFF Switch here)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -351,7 +367,6 @@ fun HomeMetropolis(
                             Text("Instant UPI Voice Ledger", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp)
                         }
 
-                        // Clean Status Pill
                         val isLive = isPermissionOk && masterOn
                         Surface(
                             color = if (isLive) EmeraldMint.copy(alpha = 0.18f) else Color(0xFFEF4444).copy(alpha = 0.22f),
@@ -384,7 +399,7 @@ fun HomeMetropolis(
                     }
                 }
 
-                // Upgraded Floating Hero Card + Full Emblem Badge
+                // Floating Hero Card + Icon 2 (Golden ₹ + Emerald Soundwaves)
                 Box(
                     modifier = Modifier
                         .padding(top = 84.dp, start = 18.dp, end = 18.dp)
@@ -392,7 +407,7 @@ fun HomeMetropolis(
                 ) {
                     Card(
                         modifier = Modifier
-                            .padding(top = 30.dp)
+                            .padding(top = 32.dp)
                             .fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -407,7 +422,7 @@ fun HomeMetropolis(
                                         listOf(Color(0xFFFAFBFD), Color.White)
                                     )
                                 )
-                                .padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
+                                .padding(top = 42.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Surface(
@@ -415,7 +430,7 @@ fun HomeMetropolis(
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    "TODAY'S COLLECTION",
+                                    "RECEIVED TODAY",
                                     color = AccentNavy,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -426,7 +441,6 @@ fun HomeMetropolis(
 
                             Spacer(Modifier.height(10.dp))
 
-                            // Modern Split-Style Currency Display
                             val wholePart = String.format(Locale.US, "%,d", totalAmount.toInt())
                             val decimalPart = String.format(Locale.US, ".%02d", ((totalAmount - totalAmount.toInt()) * 100).toInt())
 
@@ -446,7 +460,6 @@ fun HomeMetropolis(
 
                             Spacer(Modifier.height(14.dp))
 
-                            // Bottom Metric Strip inside Card
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -475,7 +488,6 @@ fun HomeMetropolis(
                                     )
                                 }
 
-                                // Mini Equalizer Accent Bars
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     verticalAlignment = Alignment.Bottom
@@ -494,7 +506,6 @@ fun HomeMetropolis(
                         }
                     }
 
-                    // Custom Multi-Layer Emblem Badge centered cleanly on top edge
                     CustomSoundboxEmblem(
                         modifier = Modifier.align(Alignment.TopCenter)
                     )
@@ -690,7 +701,6 @@ fun VoiceStudioScreen(
             Text("Soundbox & Voice Settings", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Master Soundbox Power Switch moved here from Dashboard
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = PrimaryDarkIndigo)
