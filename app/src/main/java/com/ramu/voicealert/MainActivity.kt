@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -52,9 +53,14 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -67,6 +73,7 @@ val PrimaryDarkIndigo = Color(0xFF1E1B4B)
 val AccentNavy = Color(0xFF3730A3)
 val LightSurfaceBg = Color(0xFFF4F5FA)
 val EmeraldMint = Color(0xFF10B981)
+val DarkCardBg = Color(0xFF13112E)
 
 data class TxnRecord(
     val source: String,
@@ -277,16 +284,12 @@ fun LightBrandEmblem(modifier: Modifier = Modifier) {
         shadowElevation = 6.dp,
         border = BorderStroke(1.5.dp, Color(0xFFE2E8F0))
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val strokeWidth = 2.2.dp.toPx()
 
-                // Left Emerald Mint Soundwaves
                 drawArc(
                     color = EmeraldMint,
                     startAngle = 140f,
@@ -305,7 +308,6 @@ fun LightBrandEmblem(modifier: Modifier = Modifier) {
                     size = Size(w * 0.76f, h * 0.64f),
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
-                // Right Emerald Mint Soundwaves
                 drawArc(
                     color = EmeraldMint,
                     startAngle = -40f,
@@ -370,7 +372,7 @@ fun HomeScreen(
                         .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF141138), PrimaryDarkIndigo, AccentNavy)
+                                listOf(Color(0xFF110E30), PrimaryDarkIndigo, AccentNavy)
                             )
                         )
                 ) {
@@ -461,15 +463,15 @@ fun HomeScreen(
                                 .padding(top = 42.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Amount Card Dropdown Filter Pill
-                            Box {
+                            // Exact HTML Floating Overlay Dropdown Pill
+                            Box(contentAlignment = Alignment.Center) {
                                 Surface(
-                                    modifier = Modifier.clickable { filterMenuExpanded = true },
+                                    modifier = Modifier.clickable { filterMenuExpanded = !filterMenuExpanded },
                                     color = PrimaryDarkIndigo.copy(alpha = 0.06f),
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
@@ -484,30 +486,51 @@ fun HomeScreen(
                                     }
                                 }
 
-                                DropdownMenu(
-                                    expanded = filterMenuExpanded,
-                                    onDismissRequest = { filterMenuExpanded = false },
-                                    modifier = Modifier.background(Color.White)
-                                ) {
-                                    DASHBOARD_FILTERS.forEach { filter ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    filter.label,
-                                                    fontWeight = if (filter.id == amountFilterId) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (filter.id == amountFilterId) PrimaryDarkIndigo else Color(0xFF334155)
-                                                )
-                                            },
-                                            trailingIcon = {
-                                                if (filter.id == amountFilterId) {
-                                                    Icon(Icons.Rounded.Check, contentDescription = null, tint = EmeraldMint, modifier = Modifier.size(16.dp))
+                                if (filterMenuExpanded) {
+                                    Popup(
+                                        alignment = Alignment.TopCenter,
+                                        offset = IntOffset(0, 88),
+                                        onDismissRequest = { filterMenuExpanded = false },
+                                        properties = PopupProperties(focusable = true)
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.width(185.dp),
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = Color.White,
+                                            shadowElevation = 12.dp,
+                                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                        ) {
+                                            Column {
+                                                DASHBOARD_FILTERS.forEachIndexed { idx, filter ->
+                                                    val sel = filter.id == amountFilterId
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .background(if (sel) PrimaryDarkIndigo.copy(alpha = 0.05f) else Color.White)
+                                                            .clickable {
+                                                                amountFilterId = filter.id
+                                                                filterMenuExpanded = false
+                                                            }
+                                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            filter.label,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = if (sel) PrimaryDarkIndigo else Color(0xFF334155),
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        if (sel) {
+                                                            Text("✓", color = EmeraldMint, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                                        }
+                                                    }
+                                                    if (idx < DASHBOARD_FILTERS.lastIndex) {
+                                                        HorizontalDivider(color = Color(0xFFF1F5F9))
+                                                    }
                                                 }
-                                            },
-                                            onClick = {
-                                                amountFilterId = filter.id
-                                                filterMenuExpanded = false
                                             }
-                                        )
+                                        }
                                     }
                                 }
                             }
@@ -732,7 +755,7 @@ fun TxnItemCard(txn: TxnRecord) {
 fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
     var activeFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     var dropdownExpanded by remember { mutableStateOf(false) }
-    var showDateRangeDialog by remember { mutableStateOf(false) }
+    var showRangeBottomSheet by remember { mutableStateOf(false) }
     var startRangeMs by remember { mutableStateOf<Long?>(null) }
     var endRangeMs by remember { mutableStateOf<Long?>(null) }
 
@@ -743,32 +766,29 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
 
     val activeLabel = if (activeFilter == "custom_range" && startRangeMs != null && endRangeMs != null) {
         val fmt = SimpleDateFormat("dd MMM", Locale.US)
-        "${fmt.format(Date(startRangeMs!!))} - ${fmt.format(Date(endRangeMs!!))}"
+        "📅 ${fmt.format(Date(startRangeMs!!))} – ${fmt.format(Date(endRangeMs!!))}"
     } else {
         LEDGER_FILTERS.find { it.id == activeFilter }?.label ?: "Today"
     }
 
-    if (showDateRangeDialog) {
-        val dateRangePickerState = rememberDateRangePickerState()
-        DatePickerDialog(
-            onDismissRequest = { showDateRangeDialog = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    val s = dateRangePickerState.selectedStartDateMillis
-                    val e = dateRangePickerState.selectedEndDateMillis ?: s
-                    if (s != null) {
-                        startRangeMs = s
-                        endRangeMs = e
-                        activeFilter = "custom_range"
-                    }
-                    showDateRangeDialog = false
-                }) { Text("Apply Range", fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDateRangeDialog = false }) { Text("Cancel") }
-            }
+    // Exact HTML Custom Date Range Bottom Sheet
+    if (showRangeBottomSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showRangeBottomSheet = false },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
-            DateRangePicker(state = dateRangePickerState, modifier = Modifier.height(420.dp))
+            CustomCalendarRangeSheet(
+                initialStartMs = startRangeMs,
+                initialEndMs = endRangeMs,
+                onApply = { sMs, eMs ->
+                    startRangeMs = sMs
+                    endRangeMs = eMs
+                    activeFilter = "custom_range"
+                    showRangeBottomSheet = false
+                },
+                onClose = { showRangeBottomSheet = false }
+            )
         }
     }
 
@@ -789,49 +809,63 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
 
             Box {
                 Surface(
-                    modifier = Modifier.clickable { dropdownExpanded = true },
+                    modifier = Modifier.clickable { dropdownExpanded = !dropdownExpanded },
                     color = Color(0xFFF8FAFC),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    border = BorderStroke(1.dp, if (dropdownExpanded) PrimaryDarkIndigo else Color(0xFFE2E8F0))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(activeLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+                        Text(activeLabel, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo)
                         Spacer(Modifier.width(4.dp))
                         Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = PrimaryDarkIndigo, modifier = Modifier.size(16.dp))
                     }
                 }
 
-                DropdownMenu(
-                    expanded = dropdownExpanded,
-                    onDismissRequest = { dropdownExpanded = false },
-                    modifier = Modifier.background(Color.White)
-                ) {
-                    LEDGER_FILTERS.forEach { f ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (f.id == "custom_range") "Custom Date Range" else f.label,
-                                    fontWeight = if (f.id == activeFilter) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (f.id == activeFilter) PrimaryDarkIndigo else Color(0xFF334155)
-                                )
-                            },
-                            trailingIcon = {
-                                if (f.id == activeFilter) {
-                                    Icon(Icons.Rounded.Check, contentDescription = null, tint = EmeraldMint, modifier = Modifier.size(16.dp))
-                                }
-                            },
-                            onClick = {
-                                dropdownExpanded = false
-                                if (f.id == "custom_range") {
-                                    showDateRangeDialog = true
-                                } else {
-                                    activeFilter = f.id
+                if (dropdownExpanded) {
+                    Popup(
+                        alignment = Alignment.TopEnd,
+                        offset = IntOffset(0, 105),
+                        onDismissRequest = { dropdownExpanded = false },
+                        properties = PopupProperties(focusable = true)
+                    ) {
+                        Surface(
+                            modifier = Modifier.width(210.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White,
+                            shadowElevation = 12.dp,
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        ) {
+                            Column {
+                                LEDGER_FILTERS.forEachIndexed { idx, f ->
+                                    val sel = f.id == activeFilter
+                                    val isCustom = f.id == "custom_range"
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (sel) PrimaryDarkIndigo.copy(alpha = 0.05f) else Color.White)
+                                            .clickable {
+                                                dropdownExpanded = false
+                                                if (isCustom) showRangeBottomSheet = true else activeFilter = f.id
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            if (isCustom) "📅 Custom Date Range" else f.label,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (sel) PrimaryDarkIndigo else Color(0xFF334155),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (sel) Text("✓", color = EmeraldMint, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                    }
+                                    if (idx < LEDGER_FILTERS.lastIndex) HorizontalDivider(color = Color(0xFFF1F5F9))
                                 }
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -846,6 +880,189 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
                 items(filteredTxns) { TxnItemCard(it) }
             }
         }
+    }
+}
+
+@Composable
+fun CustomCalendarRangeSheet(
+    initialStartMs: Long?,
+    initialEndMs: Long?,
+    onApply: (Long, Long) -> Unit,
+    onClose: () -> Unit
+) {
+    val todayCal = remember { Calendar.getInstance() }
+    var viewYear by remember { mutableIntStateOf(todayCal.get(Calendar.YEAR)) }
+    var viewMonth by remember { mutableIntStateOf(todayCal.get(Calendar.MONTH)) }
+
+    var startDayCal by remember {
+        mutableStateOf(
+            Calendar.getInstance().apply {
+                if (initialStartMs != null) timeInMillis = initialStartMs
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+        )
+    }
+    var endDayCal by remember {
+        mutableStateOf(
+            Calendar.getInstance().apply {
+                if (initialEndMs != null) timeInMillis = initialEndMs
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+        )
+    }
+    var pickingStage by remember { mutableStateOf("start") }
+
+    val fmtFull = remember { SimpleDateFormat("dd MMM yyyy", Locale.US) }
+    val fmtMonthYear = remember { SimpleDateFormat("MMMM yyyy", Locale.US) }
+    val monthHeaderCal = remember(viewYear, viewMonth) {
+        Calendar.getInstance().apply { set(viewYear, viewMonth, 1) }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Select Date Range", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = PrimaryDarkIndigo)
+                Text("Tap start date, then tap end date", fontSize = 11.sp, color = Color.Gray)
+            }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.Gray)
+            }
+        }
+
+        // From / To Boxes (Exact HTML design)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                modifier = Modifier.weight(1f),
+                color = Color(0xFFF8FAFC),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, if (pickingStage == "start") PrimaryDarkIndigo else Color(0xFFE2E8F0))
+            ) {
+                Column(Modifier.padding(10.dp)) {
+                    Text("FROM DATE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                    Text(fmtFull.format(startDayCal.time), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo)
+                }
+            }
+            Surface(
+                modifier = Modifier.weight(1f),
+                color = Color(0xFFF8FAFC),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, if (pickingStage == "end") PrimaryDarkIndigo else Color(0xFFE2E8F0))
+            ) {
+                Column(Modifier.padding(10.dp)) {
+                    Text("TO DATE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                    Text(fmtFull.format(endDayCal.time), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo)
+                }
+            }
+        }
+
+        // Month Nav Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFFF1F5F9))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(onClick = {
+                if (viewMonth == 0) { viewMonth = 11; viewYear-- } else viewMonth--
+            }, modifier = Modifier.size(30.dp).background(Color.White, RoundedCornerShape(8.dp))) {
+                Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = PrimaryDarkIndigo)
+            }
+            Text(fmtMonthYear.format(monthHeaderCal.time), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = PrimaryDarkIndigo)
+            IconButton(onClick = {
+                if (viewMonth == 11) { viewMonth = 0; viewYear++ } else viewMonth++
+            }, modifier = Modifier.size(30.dp).background(Color.White, RoundedCornerShape(8.dp))) {
+                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = PrimaryDarkIndigo)
+            }
+        }
+
+        // Weekday Headers
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa").forEach { day ->
+                Text(day, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+            }
+        }
+
+        // Calendar Grid
+        val firstDayOfWeek = monthHeaderCal.get(Calendar.DAY_OF_WEEK) - 1
+        val daysInMonth = monthHeaderCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val totalCells = ((firstDayOfWeek + daysInMonth + 6) / 7) * 7
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (row in 0 until (totalCells / 7)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    for (col in 0 until 7) {
+                        val cellIndex = row * 7 + col
+                        val dayNum = cellIndex - firstDayOfWeek + 1
+                        if (dayNum in 1..daysInMonth) {
+                            val cellCal = Calendar.getInstance().apply {
+                                set(viewYear, viewMonth, dayNum, 0, 0, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }
+                            val cellMs = cellCal.timeInMillis
+                            val sMs = startDayCal.timeInMillis
+                            val eMs = endDayCal.timeInMillis
+                            val isEdge = cellMs == sMs || cellMs == eMs
+                            val inRange = cellMs in (sMs + 1) until eMs
+
+                            val bg = when {
+                                isEdge -> PrimaryDarkIndigo
+                                inRange -> EmeraldMint.copy(alpha = 0.2f)
+                                else -> Color(0xFFF8FAFC)
+                            }
+                            val fg = when {
+                                isEdge -> Color.White
+                                inRange -> PrimaryDarkIndigo
+                                else -> Color(0xFF1E293B)
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(bg)
+                                    .clickable {
+                                        if (pickingStage == "start") {
+                                            startDayCal = cellCal
+                                            endDayCal = cellCal
+                                            pickingStage = "end"
+                                        } else {
+                                            if (cellMs < startDayCal.timeInMillis) {
+                                                endDayCal = startDayCal
+                                                startDayCal = cellCal
+                                            } else {
+                                                endDayCal = cellCal
+                                            }
+                                            pickingStage = "start"
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("$dayNum", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = fg)
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f).height(36.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = { onApply(startDayCal.timeInMillis, endDayCal.timeInMillis) },
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PrimaryDarkIndigo),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Apply Date Range", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -900,11 +1117,19 @@ fun SourcesScreen(prefs: android.content.SharedPreferences) {
                 Text("Detected Payment Apps", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
                 Text("${installedApps.count { enabledMap[it.source.packageName] == true }} of ${installedApps.size} apps active", fontSize = 11.sp, color = Color.Gray)
             }
-            IconButton(onClick = {
-                installedApps = PaymentSources.getInstalledSources(context)
-                installedApps.forEach { enabledMap[it.source.packageName] = prefs.getBoolean("src_${it.source.packageName}", true) }
-            }) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Rescan", tint = PrimaryDarkIndigo)
+            Surface(
+                modifier = Modifier.clickable {
+                    installedApps = PaymentSources.getInstalledSources(context)
+                    installedApps.forEach { enabledMap[it.source.packageName] = prefs.getBoolean("src_${it.source.packageName}", true) }
+                },
+                color = PrimaryDarkIndigo,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Rescan", tint = Color.White, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Rescan", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
@@ -922,7 +1147,7 @@ fun SourcesScreen(prefs: android.content.SharedPreferences) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Select All Payment Apps", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = PrimaryDarkIndigo)
-                            Text("Enable or disable voice alerts for all apps", fontSize = 11.sp, color = Color.Gray)
+                            Text("Enable or disable voice alerts for all detected apps", fontSize = 11.sp, color = Color.Gray)
                         }
                         Switch(
                             checked = allSelected,
@@ -949,7 +1174,7 @@ fun SourcesScreen(prefs: android.content.SharedPreferences) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(item.resolvedName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = PrimaryDarkIndigo)
-                            Text(item.source.category, fontSize = 11.sp, color = Color.Gray)
+                            Text("${item.source.category} • $pkg", fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Switch(
                             checked = isChecked,
@@ -992,83 +1217,159 @@ fun SettingsScreen(
     var verifiedSmsOnly by remember { mutableStateOf(prefs.getBoolean("verified_sms_only", true)) }
     var autoResetEnabled by remember { mutableStateOf(prefs.getBoolean("auto_reset_enabled", true)) }
     var autoResetMode by remember { mutableStateOf(prefs.getString("auto_reset_mode", "default") ?: "default") }
-    var customHour by remember { mutableIntStateOf(prefs.getInt("custom_reset_hour", 6)) }
+    var customHour12 by remember { mutableIntStateOf(prefs.getInt("custom_reset_hour12", 6)) }
     var customMinute by remember { mutableIntStateOf(prefs.getInt("custom_reset_minute", 0)) }
-    var showTimePickerDialog by remember { mutableStateOf(false) }
-    var activeInfoDialog by remember { mutableStateOf<String?>(null) }
+    var customAmpm by remember { mutableStateOf(prefs.getString("custom_reset_ampm", "AM") ?: "AM") }
+    var showTimeBottomSheet by remember { mutableStateOf(false) }
+    var activeInfoSheet by remember { mutableStateOf<String?>(null) }
 
     val activeLangObj = PaymentSources.SUPPORTED_LANGUAGES.find { it.code == langMode } ?: PaymentSources.SUPPORTED_LANGUAGES[0]
     val previewSentence = remember(langMode, templateMode) {
         PaymentSources.buildSpeechPhrase(langMode, templateMode, "500", "PhonePe", "ఫోన్ పే లో")
     }
+    val formattedCustomTime = String.format(Locale.US, "%02d:%02d %s", customHour12, customMinute, customAmpm)
 
-    if (showTimePickerDialog) {
-        val tpState = rememberTimePickerState(initialHour = customHour, initialMinute = customMinute, is24Hour = false)
-        AlertDialog(
-            onDismissRequest = { showTimePickerDialog = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    customHour = tpState.hour
-                    customMinute = tpState.minute
+    // Exact HTML Custom Time Picker Bottom Sheet (Presets + 1-12 Hour Grid + 00/15/30/45 + AM/PM)
+    if (showTimeBottomSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showTimeBottomSheet = false },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            CustomShiftTimeSheet(
+                initialHour = customHour12,
+                initialMin = customMinute,
+                initialAmpm = customAmpm,
+                onConfirm = { h, m, ap ->
+                    customHour12 = h
+                    customMinute = m
+                    customAmpm = ap
                     autoResetMode = "custom"
                     prefs.edit()
                         .putString("auto_reset_mode", "custom")
-                        .putInt("custom_reset_hour", customHour)
-                        .putInt("custom_reset_minute", customMinute)
+                        .putInt("custom_reset_hour12", h)
+                        .putInt("custom_reset_minute", m)
+                        .putString("custom_reset_ampm", ap)
                         .apply()
-                    showTimePickerDialog = false
-                }) { Text("Confirm Time", fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePickerDialog = false }) { Text("Cancel") }
-            },
-            title = { Text("Set Daily Reset Time", fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo) },
-            text = { TimePicker(state = tpState) }
-        )
+                    showTimeBottomSheet = false
+                },
+                onClose = { showTimeBottomSheet = false }
+            )
+        }
     }
 
-    if (activeInfoDialog != null) {
-        AlertDialog(
-            onDismissRequest = { activeInfoDialog = null },
-            confirmButton = {
-                TextButton(onClick = { activeInfoDialog = null }) {
-                    Text("Close", fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+    // Exact HTML Support / Refer / Privacy Bottom Sheet
+    if (activeInfoSheet != null) {
+        ModalBottomSheet(
+            onDismissRequest = { activeInfoSheet = null },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when (activeInfoSheet) {
+                                "support" -> "Contact Support"
+                                "refer" -> "Refer a Merchant Friend"
+                                else -> "Privacy & Data Security"
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 17.sp,
+                            color = PrimaryDarkIndigo
+                        )
+                        Text(
+                            when (activeInfoSheet) {
+                                "support" -> "Need help with voice alerts or permissions?"
+                                "refer" -> "Share Smart Alert with fellow shopkeepers & riders"
+                                else -> "100% On-Device Processing"
+                            },
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
+                    }
+                    IconButton(onClick = { activeInfoSheet = null }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.Gray)
+                    }
                 }
-            },
-            title = {
-                Text(
-                    when (activeInfoDialog) {
-                        "support" -> "Contact Support"
-                        "refer" -> "Refer a Friend"
-                        else -> "Privacy Policy & Terms"
-                    },
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryDarkIndigo
-                )
-            },
-            text = {
-                when (activeInfoDialog) {
-                    "support" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Need help with voice alerts, permissions, or background setup?", fontSize = 13.sp)
-                        Button(
-                            onClick = {
+
+                when (activeInfoSheet) {
+                    "support" -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                try {
+                                    val wa = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/919000000000"))
+                                    context.startActivity(wa)
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "Opening WhatsApp Support...", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            color = Color(0xFFECFDF5),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFA7F3D0))
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(EmeraldMint), contentAlignment = Alignment.Center) {
+                                    Text("WA", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("WhatsApp Live Support", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF064E3B))
+                                    Text("Replies within 15 mins (9 AM – 9 PM)", fontSize = 10.sp, color = Color(0xFF047857))
+                                }
+                                Text("→", fontWeight = FontWeight.ExtraBold, color = Color(0xFF047857))
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clickable {
                                 val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@smartalert.in"))
                                 context.startActivity(Intent.createChooser(mail, "Contact Support"))
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryDarkIndigo),
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Email: support@smartalert.in") }
+                            color = Color(0xFFF8FAFC),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(PrimaryDarkIndigo), contentAlignment = Alignment.Center) {
+                                    Text("✉", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Email Support", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = PrimaryDarkIndigo)
+                                    Text("support@smartalert.in", fontSize = 10.sp, color = Color.Gray)
+                                }
+                                Text("→", fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo)
+                            }
+                        }
                     }
-                    "refer" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Share Smart Alert with fellow shopkeepers & delivery riders.", fontSize = 13.sp)
-                        OutlinedButton(
-                            onClick = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("Invite", "SMARTALERT25"))
-                                Toast.makeText(context, "Invite code SMARTALERT25 copied!", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Copy Code: SMARTALERT25") }
+
+                    "refer" -> {
+                        Surface(
+                            color = PrimaryDarkIndigo.copy(alpha = 0.05f),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, PrimaryDarkIndigo.copy(alpha = 0.15f))
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("YOUR INVITE CODE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                                    Text("SMARTALERT25", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo, letterSpacing = 1.5.sp)
+                                }
+                                Button(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Invite", "SMARTALERT25"))
+                                        Toast.makeText(context, "Code SMARTALERT25 copied!", Toast.LENGTH_SHORT).show()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryDarkIndigo),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) { Text("Copy Code", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                            }
+                        }
+
                         Button(
                             onClick = {
                                 val share = Intent(Intent.ACTION_SEND).apply {
@@ -1078,16 +1379,23 @@ fun SettingsScreen(
                                 context.startActivity(Intent.createChooser(share, "Share Smart Alert"))
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldMint),
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Share App Link", color = Color.White, fontWeight = FontWeight.Bold) }
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) { Text("Share Invite Link on WhatsApp", color = Color(0xFF064E3B), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
                     }
-                    else -> Text(
-                        "100% On-Device Processing: Payment notifications and SMS alerts are read locally on your device to announce amounts aloud. Smart Alert never collects UPI PINs, OTPs, or bank passwords.",
-                        fontSize = 13.sp
-                    )
+
+                    else -> {
+                        Surface(color = Color(0xFFF8FAFC), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("• Zero Server Upload: Your payment notifications and SMS alerts are read locally on your phone to speak amounts aloud.", fontSize = 12.sp, color = Color(0xFF475569))
+                                Text("• No Bank Passwords / PINs: Smart Alert never asks for UPI PIN, OTP, or bank login credentials.", fontSize = 12.sp, color = Color(0xFF475569))
+                            }
+                        }
+                    }
                 }
+                Spacer(Modifier.height(14.dp))
             }
-        )
+        }
     }
 
     LazyColumn(
@@ -1100,11 +1408,11 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Smart Alert Settings", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+                    Text("Soundbox Settings", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo)
                     Text("Voice engine, audio boost & alert rules", fontSize = 11.sp, color = Color.Gray)
                 }
                 Surface(color = PrimaryDarkIndigo.copy(alpha = 0.08f), shape = RoundedCornerShape(8.dp)) {
-                    Text("PRO v6.0", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    Text("PRO v6.1", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                 }
             }
         }
@@ -1114,7 +1422,7 @@ fun SettingsScreen(
             Card(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = PrimaryDarkIndigo)
+                colors = CardDefaults.cardColors(containerColor = DarkCardBg)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1130,7 +1438,7 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Force 100% Max Volume", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)
-                            Text("Override silent/low media volume on payment", fontSize = 10.sp, color = Color.White.copy(alpha = 0.65f))
+                            Text("Override phone silent/vibrate mode on payment", fontSize = 10.sp, color = Color.White.copy(alpha = 0.65f))
                         }
                         Switch(
                             checked = forceMaxVol,
@@ -1164,7 +1472,7 @@ fun SettingsScreen(
             }
         }
 
-        // Section 2: Voice & Multi-Language Studio
+        // Section 2: Voice & Language Studio (Exact Floating Overlay Dropdown)
         item {
             Text("VOICE & LANGUAGE STUDIO", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             Card(
@@ -1178,12 +1486,19 @@ fun SettingsScreen(
                             Text("Announcement Language", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
                             Spacer(Modifier.height(6.dp))
                             Surface(
-                                modifier = Modifier.fillMaxWidth().clickable { langDropdownExpanded = true },
+                                modifier = Modifier.fillMaxWidth().clickable { langDropdownExpanded = !langDropdownExpanded },
                                 color = Color(0xFFF8FAFC),
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                border = BorderStroke(1.dp, if (langDropdownExpanded) PrimaryDarkIndigo else Color(0xFFE2E8F0))
                             ) {
                                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(PrimaryDarkIndigo.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("अ", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = PrimaryDarkIndigo)
+                                    }
+                                    Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
                                         Text(activeLangObj.nativeName, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo)
                                         Text("${activeLangObj.englishName} • Indian Voice", fontSize = 10.sp, color = Color.Gray)
@@ -1193,29 +1508,46 @@ fun SettingsScreen(
                             }
                         }
 
-                        DropdownMenu(
-                            expanded = langDropdownExpanded,
-                            onDismissRequest = { langDropdownExpanded = false },
-                            modifier = Modifier.background(Color.White).heightIn(max = 280.dp)
-                        ) {
-                            PaymentSources.SUPPORTED_LANGUAGES.forEach { lang ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            "${lang.nativeName} (${lang.englishName})",
-                                            fontWeight = if (lang.code == langMode) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (lang.code == langMode) PrimaryDarkIndigo else Color(0xFF1E293B)
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        if (lang.code == langMode) Icon(Icons.Rounded.Check, contentDescription = null, tint = EmeraldMint)
-                                    },
-                                    onClick = {
-                                        langMode = lang.code
-                                        prefs.edit().putString("lang_mode", lang.code).apply()
-                                        langDropdownExpanded = false
+                        if (langDropdownExpanded) {
+                            Popup(
+                                alignment = Alignment.TopCenter,
+                                offset = IntOffset(0, 175),
+                                onDismissRequest = { langDropdownExpanded = false },
+                                properties = PopupProperties(focusable = true)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(0.86f).heightIn(max = 260.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.White,
+                                    shadowElevation = 14.dp,
+                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                ) {
+                                    LazyColumn {
+                                        items(PaymentSources.SUPPORTED_LANGUAGES) { lang ->
+                                            val sel = lang.code == langMode
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(if (sel) PrimaryDarkIndigo.copy(alpha = 0.05f) else Color.White)
+                                                    .clickable {
+                                                        langMode = lang.code
+                                                        prefs.edit().putString("lang_mode", lang.code).apply()
+                                                        langDropdownExpanded = false
+                                                    }
+                                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(lang.nativeName, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) PrimaryDarkIndigo else Color(0xFF1E293B))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text("(${lang.englishName})", fontSize = 11.sp, color = Color.Gray)
+                                                }
+                                                if (sel) Text("✓", color = EmeraldMint, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                            }
+                                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                                        }
                                     }
-                                )
+                                }
                             }
                         }
                     }
@@ -1250,27 +1582,37 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(12.dp)) {
-                            Text("LIVE SPEECH PREVIEW", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                            Text("LIVE SPEECH PREVIEW (${activeLangObj.englishName.uppercase()})", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
                             Spacer(Modifier.height(4.dp))
                             Text("\"$previewSentence\"", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
                         }
                     }
 
-                    Column {
-                        Text("Speech Speed: ${String.format(Locale.US, "%.1fx", speed)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
-                        Slider(
-                            value = speed,
-                            onValueChange = { speed = it; prefs.edit().putFloat("voice_speed", it).apply() },
-                            valueRange = 0.7f..1.4f,
-                            colors = SliderDefaults.colors(thumbColor = PrimaryDarkIndigo, activeTrackColor = PrimaryDarkIndigo)
-                        )
-                        Text("Voice Pitch: ${String.format(Locale.US, "%.1f", pitch)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
-                        Slider(
-                            value = pitch,
-                            onValueChange = { pitch = it; prefs.edit().putFloat("voice_pitch", it).apply() },
-                            valueRange = 0.8f..1.3f,
-                            colors = SliderDefaults.colors(thumbColor = PrimaryDarkIndigo, activeTrackColor = PrimaryDarkIndigo)
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Speed", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                                Text("${String.format(Locale.US, "%.1fx", speed)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo)
+                            }
+                            Slider(
+                                value = speed,
+                                onValueChange = { speed = it; prefs.edit().putFloat("voice_speed", it).apply() },
+                                valueRange = 0.7f..1.4f,
+                                colors = SliderDefaults.colors(thumbColor = PrimaryDarkIndigo, activeTrackColor = PrimaryDarkIndigo)
+                            )
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Voice Pitch", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                                Text("${String.format(Locale.US, "%.1f", pitch)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryDarkIndigo)
+                            }
+                            Slider(
+                                value = pitch,
+                                onValueChange = { pitch = it; prefs.edit().putFloat("voice_pitch", it).apply() },
+                                valueRange = 0.8f..1.3f,
+                                colors = SliderDefaults.colors(thumbColor = PrimaryDarkIndigo, activeTrackColor = PrimaryDarkIndigo)
+                            )
+                        }
                     }
 
                     Button(
@@ -1278,7 +1620,11 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryDarkIndigo),
                         shape = RoundedCornerShape(12.dp)
-                    ) { Text("Test Current Voice Configuration", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Test Current Voice Configuration", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -1293,7 +1639,7 @@ fun SettingsScreen(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Minimum Amount to Announce", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo, modifier = Modifier.weight(1f))
+                        Text("Minimum Amount to Announce", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo, modifier = Modifier.weight(1f))
                         Text(if (minAmount == 0) "All Payments" else "₹$minAmount+ Only", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = EmeraldMint)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1318,8 +1664,8 @@ fun SettingsScreen(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Repeat Announcement", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
-                            Text("Speak payment twice in noisy shops", fontSize = 11.sp, color = Color.Gray)
+                            Text("Repeat Announcement", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+                            Text("Speak payment twice in noisy shops", fontSize = 10.sp, color = Color.Gray)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(1, 2).forEach { count ->
@@ -1342,8 +1688,8 @@ fun SettingsScreen(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Verified Bank SMS Filter", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
-                            Text("Only 6-character sender IDs (e.g. VM-HDFCBK)", fontSize = 11.sp, color = Color.Gray)
+                            Text("Verified Bank SMS Filter", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+                            Text("Ignore personal/spam SMS; only 6-char bank IDs", fontSize = 10.sp, color = Color.Gray)
                         }
                         Switch(
                             checked = verifiedSmsOnly,
@@ -1355,9 +1701,67 @@ fun SettingsScreen(
             }
         }
 
-        // Section 4: Background Protection & Daily Reset
+        // Section 4: Background Protection
         item {
-            Text("SYSTEM & DAILY RESET", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text("BACKGROUND PROTECTION", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(if (isPermissionOk) EmeraldMint else Color.Red))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Notification Listener Service", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+                            Text("Real-time UPI payment capture", fontSize = 10.sp, color = Color.Gray)
+                        }
+                        Surface(
+                            modifier = Modifier.clickable { onOpenPermission() },
+                            color = if (isPermissionOk) Color(0xFFECFDF5) else Color(0xFFFEF2F2),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                if (isPermissionOk) "Connected" else "Fix Now",
+                                color = if (isPermissionOk) Color(0xFF059669) else Color(0xFFDC2626),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFFF1F5F9))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(if (isBatteryOk) EmeraldMint else Color(0xFFF59E0B)))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Battery Optimization Bypass", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+                            Text("Prevents Android from sleeping app", fontSize = 10.sp, color = Color.Gray)
+                        }
+                        Surface(
+                            modifier = Modifier.clickable { onOpenBattery() },
+                            color = if (isBatteryOk) Color(0xFFECFDF5) else Color(0xFFFFFBEB),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                if (isBatteryOk) "Unrestricted" else "Optimize",
+                                color = if (isBatteryOk) Color(0xFF059669) else Color(0xFFD97706),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section 5: Daily Counter Reset (Exact HTML Default + Custom Time Sheet)
+        item {
+            Text("DAILY COUNTER RESET", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             Card(
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -1366,33 +1770,13 @@ fun SettingsScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Notification Listener", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
-                            Text("Real-time UPI alert capture", fontSize = 11.sp, color = Color.Gray)
-                        }
-                        TextButton(onClick = onOpenPermission) {
-                            Text(if (isPermissionOk) "Connected" else "Fix Now", color = if (isPermissionOk) EmeraldMint else Color.Red, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                        }
-                    }
-
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Battery Optimization", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
-                            Text("Prevents Android from sleeping app", fontSize = 11.sp, color = Color.Gray)
-                        }
-                        TextButton(onClick = onOpenBattery) {
-                            Text(if (isBatteryOk) "Unrestricted" else "Optimize", color = if (isBatteryOk) EmeraldMint else Color(0xFFD97706), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                        }
-                    }
-
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val formattedCustom = String.format(Locale.US, "%02d:%02d %s", if (customHour % 12 == 0) 12 else customHour % 12, customMinute, if (customHour >= 12) "PM" else "AM")
-                        Column(Modifier.weight(1f)) {
-                            Text("Auto-Reset Daily Total", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
-                            Text(if (!autoResetEnabled) "Off" else if (autoResetMode == "default") "Default (12:00 AM)" else "Custom ($formattedCustom)", fontSize = 11.sp, color = EmeraldMint, fontWeight = FontWeight.Bold)
+                            Text("Auto-Reset Daily Total", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
+                            Text(
+                                text = "Schedule: " + if (!autoResetEnabled) "Off" else if (autoResetMode == "default") "Default (12:00 AM)" else "Custom ($formattedCustomTime)",
+                                fontSize = 10.sp,
+                                color = EmeraldMint,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
                         Switch(
                             checked = autoResetEnabled,
@@ -1402,26 +1786,39 @@ fun SettingsScreen(
                     }
 
                     if (autoResetEnabled) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Surface(
-                                modifier = Modifier.weight(1f).clickable {
-                                    autoResetMode = "default"
-                                    prefs.edit().putString("auto_reset_mode", "default").apply()
-                                },
-                                color = if (autoResetMode == "default") PrimaryDarkIndigo else Color(0xFFF1F5F9),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                    Text("Default (12:00 AM)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (autoResetMode == "default") Color.White else Color(0xFF475569))
+                        Surface(
+                            color = Color(0xFFF8FAFC),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(8.dp).fillMaxWidth()) {
+                                Surface(
+                                    modifier = Modifier.weight(1f).clickable {
+                                        autoResetMode = "default"
+                                        prefs.edit().putString("auto_reset_mode", "default").apply()
+                                    },
+                                    color = if (autoResetMode == "default") PrimaryDarkIndigo else Color.White,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, if (autoResetMode == "default") PrimaryDarkIndigo else Color(0xFFE2E8F0))
+                                ) {
+                                    Box(Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                        Text("Default (12:00 AM)", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = if (autoResetMode == "default") Color.White else Color(0xFF475569))
+                                    }
                                 }
-                            }
-                            Surface(
-                                modifier = Modifier.weight(1f).clickable { showTimePickerDialog = true },
-                                color = if (autoResetMode == "custom") PrimaryDarkIndigo else Color(0xFFF1F5F9),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                    Text("Custom Time", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (autoResetMode == "custom") Color.White else Color(0xFF475569))
+                                Surface(
+                                    modifier = Modifier.weight(1f).clickable { showTimeBottomSheet = true },
+                                    color = if (autoResetMode == "custom") PrimaryDarkIndigo else Color.White,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, if (autoResetMode == "custom") PrimaryDarkIndigo else Color(0xFFE2E8F0))
+                                ) {
+                                    Box(Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            if (autoResetMode == "custom") "Custom ($formattedCustomTime)" else "Custom Time",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (autoResetMode == "custom") Color.White else Color(0xFF475569)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1430,27 +1827,172 @@ fun SettingsScreen(
             }
         }
 
-        // Section 5: Support, Refer, Rate & Privacy
+        // Section 6: Help, Support & Community
         item {
-            Text("HELP & COMMUNITY", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text("HELP, SUPPORT & COMMUNITY", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             Card(
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
                 Column {
-                    SettingsLinkRow(Icons.Rounded.SupportAgent, "Contact Support", "Email & setup troubleshooting") { activeInfoDialog = "support" }
+                    SettingsLinkRow(Icons.Rounded.SupportAgent, "Contact Support", "WhatsApp chat, email & setup troubleshooting") { activeInfoSheet = "support" }
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    SettingsLinkRow(Icons.Rounded.Share, "Refer a Friend", "Share Smart Alert with shopkeepers") { activeInfoDialog = "refer" }
+                    SettingsLinkRow(Icons.Rounded.Share, "Refer a Friend", "Share Smart Alert with shopkeepers") { activeInfoSheet = "refer" }
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    SettingsLinkRow(Icons.Rounded.Star, "Rate Us on Play Store", "Support our app with a 5-star review") {
+                    SettingsLinkRow(Icons.Rounded.Star, "Rate Us on Play Store", "Support our app with a quick review") {
                         Toast.makeText(context, "Thank you for rating Smart Alert 5 Stars!", Toast.LENGTH_SHORT).show()
                     }
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    SettingsLinkRow(Icons.Rounded.Shield, "Privacy Policy & Terms", "100% local on-device alert processing") { activeInfoDialog = "privacy" }
+                    SettingsLinkRow(Icons.Rounded.Shield, "Privacy Policy & Terms", "100% local on-device alert processing") { activeInfoSheet = "privacy" }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun CustomShiftTimeSheet(
+    initialHour: Int,
+    initialMin: Int,
+    initialAmpm: String,
+    onConfirm: (Int, Int, String) -> Unit,
+    onClose: () -> Unit
+) {
+    var tempHour by remember { mutableIntStateOf(initialHour) }
+    var tempMin by remember { mutableIntStateOf(initialMin) }
+    var tempAmpm by remember { mutableStateOf(initialAmpm) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Set Daily Reset Time", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = PrimaryDarkIndigo)
+                Text("Choose when today's counter resets to ₹0.00", fontSize = 11.sp, color = Color.Gray)
+            }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.Gray)
+            }
+        }
+
+        // Digital Dark Box (Exact HTML Design)
+        Surface(
+            color = Color(0xFF0F172A),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(String.format(Locale.US, "%02d", tempHour), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = EmeraldMint)
+                Text(" : ", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                Text(String.format(Locale.US, "%02d", tempMin), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Spacer(Modifier.width(10.dp))
+                Surface(color = EmeraldMint.copy(alpha = 0.2f), shape = RoundedCornerShape(8.dp)) {
+                    Text(tempAmpm, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = EmeraldMint, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+            }
+        }
+
+        // Quick Shift Presets
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("QUICK SHIFT PRESETS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(
+                    Triple(12, 0, "AM") to "12:00 AM",
+                    Triple(6, 0, "AM") to "06:00 AM",
+                    Triple(9, 0, "AM") to "09:00 AM",
+                    Triple(10, 0, "PM") to "10:00 PM"
+                ).forEach { (preset, label) ->
+                    Surface(
+                        modifier = Modifier.weight(1f).clickable {
+                            tempHour = preset.first
+                            tempMin = preset.second
+                            tempAmpm = preset.third
+                        },
+                        color = Color(0xFFF1F5F9),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Select Hour (2 rows of 6)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("SELECT HOUR", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+            listOf(listOf(1, 2, 3, 4, 5, 6), listOf(7, 8, 9, 10, 11, 12)).forEach { rowHours ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    rowHours.forEach { h ->
+                        val active = tempHour == h
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { tempHour = h },
+                            color = if (active) PrimaryDarkIndigo else Color(0xFFF1F5F9),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(String.format(Locale.US, "%02d", h), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else Color(0xFF1E293B))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Minute + Period Row
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("MINUTE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(0, 15, 30, 45).forEach { m ->
+                        val active = tempMin == m
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { tempMin = m },
+                            color = if (active) PrimaryDarkIndigo else Color(0xFFF1F5F9),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(String.format(Locale.US, "%02d", m), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else Color(0xFF1E293B))
+                            }
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(0.7f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("PERIOD", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("AM", "PM").forEach { ap ->
+                        val active = tempAmpm == ap
+                        Surface(
+                            modifier = Modifier.weight(1f).clickable { tempAmpm = ap },
+                            color = if (active) EmeraldMint else Color(0xFFF1F5F9),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Text(ap, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color(0xFF064E3B) else Color(0xFF1E293B))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = { onConfirm(tempHour, tempMin, tempAmpm) },
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PrimaryDarkIndigo),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Confirm Reset Time", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -1469,7 +2011,7 @@ fun SettingsLinkRow(icon: ImageVector, title: String, subtitle: String, onClick:
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PrimaryDarkIndigo)
-            Text(subtitle, fontSize = 11.sp, color = Color.Gray)
+            Text(subtitle, fontSize = 10.sp, color = Color.Gray)
         }
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.Gray)
     }
