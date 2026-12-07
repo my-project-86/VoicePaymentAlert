@@ -140,6 +140,14 @@ fun appPalette(themeMode: String, systemDark: Boolean): AppUiPalette {
 }
 
 @Composable
+fun primaryActionButtonColors(enabled: Boolean = true): ButtonColors = ButtonDefaults.buttonColors(
+    containerColor = if (enabled) SapphireAvatar else Color(0xFF334155),
+    contentColor = if (enabled) Color.White else Color(0xFFCBD5E1),
+    disabledContainerColor = Color(0xFF334155),
+    disabledContentColor = Color(0xFFCBD5E1)
+)
+
+@Composable
 fun themedSwitchColors(palette: AppUiPalette): SwitchColors = SwitchDefaults.colors(
     checkedThumbColor = Color.White,
     checkedTrackColor = if (palette.isDark) Color(0xFF4F46E5) else SapphireAvatar,
@@ -154,13 +162,13 @@ fun themedTextFieldColors(palette: AppUiPalette): TextFieldColors = OutlinedText
     unfocusedTextColor = palette.textPrimary,
     focusedContainerColor = palette.elevatedBg,
     unfocusedContainerColor = palette.elevatedBg,
-    focusedBorderColor = Color(0xFF6366F1),
+    focusedBorderColor = Color(0xFF818CF8),
     unfocusedBorderColor = palette.borderColor,
     focusedPlaceholderColor = palette.textSecondary,
     unfocusedPlaceholderColor = palette.textSecondary,
-    focusedLabelColor = Color(0xFF818CF8),
+    focusedLabelColor = Color(0xFFA5B4FC),
     unfocusedLabelColor = palette.textSecondary,
-    cursorColor = Color(0xFF818CF8)
+    cursorColor = Color(0xFFA5B4FC)
 )
 
 data class TxnRecord(
@@ -249,17 +257,25 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 colorScheme = if (palette.isDark) {
                     darkColorScheme(
                         primary = SapphireAvatar,
+                        onPrimary = Color.White,
                         secondary = DeepRoyalIndigo,
+                        onSecondary = Color.White,
                         background = palette.canvasBg,
+                        onBackground = palette.textPrimary,
                         surface = palette.cardBg,
+                        onSurface = palette.textPrimary,
                         surfaceTint = Color.Transparent
                     )
                 } else {
                     lightColorScheme(
                         primary = SapphireAvatar,
+                        onPrimary = Color.White,
                         secondary = DeepRoyalIndigo,
+                        onSecondary = Color.White,
                         background = palette.canvasBg,
+                        onBackground = palette.textPrimary,
                         surface = palette.cardBg,
+                        onSurface = palette.textPrimary,
                         surfaceTint = Color.Transparent
                     )
                 }
@@ -645,14 +661,12 @@ fun SmartAlertMainContainer(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(48.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (bothReady) SapphireAvatar else Color(0xFFCBD5E1)
-                            ),
+                            colors = primaryActionButtonColors(bothReady),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
                                 if (bothReady) "Continue to Smart Alert →" else "Grant Both Permissions to Continue",
-                                color = if (bothReady) Color.White else Color(0xFF64748B),
+                                color = if (bothReady) Color.White else Color(0xFFE2E8F0),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 13.sp
                             )
@@ -1401,9 +1415,9 @@ fun MyQrScreen(palette: AppUiPalette, prefs: android.content.SharedPreferences) 
                         showEditSheet = false
                     },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+                    colors = primaryActionButtonColors(true),
                     shape = RoundedCornerShape(14.dp)
-                ) { Text("Save QR Details", fontWeight = FontWeight.ExtraBold) }
+                ) { Text("Save QR Details", color = Color.White, fontWeight = FontWeight.ExtraBold) }
                 Spacer(Modifier.height(10.dp))
             }
         }
@@ -1528,7 +1542,7 @@ fun MyQrScreen(palette: AppUiPalette, prefs: android.content.SharedPreferences) 
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.5.dp, SapphireAvatar)
+                        border = BorderStroke(1.5.dp, if (palette.isDark) Color(0xFF818CF8) else SapphireAvatar)
                     ) { Text("Copy UPI ID", fontWeight = FontWeight.ExtraBold, color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar, fontSize = 12.sp) }
 
                     Button(
@@ -1540,9 +1554,9 @@ fun MyQrScreen(palette: AppUiPalette, prefs: android.content.SharedPreferences) 
                             context.startActivity(Intent.createChooser(share, "Share QR Details"))
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+                        colors = primaryActionButtonColors(true),
                         shape = RoundedCornerShape(16.dp)
-                    ) { Text("Share QR", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
+                    ) { Text("Share QR", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
                 }
             }
         }
@@ -1919,12 +1933,12 @@ fun VoiceStudioSubPage(palette: AppUiPalette, prefs: android.content.SharedPrefe
                     Button(
                         onClick = onTestVoice,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+                        colors = primaryActionButtonColors(true),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Test Current Voice Configuration", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                        Text("Test Current Voice Configuration", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                     }
                 }
             }
@@ -2046,9 +2060,9 @@ fun TeamAlertsSubPage(palette: AppUiPalette, prefs: android.content.SharedPrefer
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(46.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+                            colors = primaryActionButtonColors(true),
                             shape = RoundedCornerShape(12.dp)
-                        ) { Text("+ Add Team Member", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
+                        ) { Text("+ Add Team Member", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
                     }
                 }
             }
@@ -2244,7 +2258,7 @@ fun SettingsListHome(
                     Text("Smart Filtering & Rules", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Minimum Amount to Announce", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.weight(1f))
-                        Text(if (minAmount == 0) "All Payments" else "₹$minAmount+ Only", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
+                        Text(if (minAmount == 0) "All Payments" else "₹$minAmount+ Only", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf(0, 10, 50, 100).forEach { amt ->
@@ -2309,7 +2323,7 @@ fun SettingsListHome(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Auto-Reset Daily Total", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
-                            Text("Schedule: $resetSummary", fontSize = 11.sp, color = SapphireAvatar, fontWeight = FontWeight.Bold)
+                            Text("Schedule: $resetSummary", fontSize = 11.sp, color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar, fontWeight = FontWeight.Bold)
                         }
                         Switch(
                             checked = autoResetEnabled,
@@ -2376,7 +2390,7 @@ fun SettingsListHome(
                                 Text("Email Support", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
                                 Text("support@smartalert.in", fontSize = 11.sp, color = palette.textSecondary)
                             }
-                            Text("→", fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
+                            Text("→", fontWeight = FontWeight.ExtraBold, color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar)
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -2396,7 +2410,7 @@ fun SettingsListHome(
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("YOUR INVITE CODE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
-                                Text("SMARTALERT25", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
+                                Text("SMARTALERT25", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar)
                             }
                             Button(
                                 onClick = {
@@ -2404,9 +2418,9 @@ fun SettingsListHome(
                                     cm.setPrimaryClip(ClipData.newPlainText("Code", "SMARTALERT25"))
                                     Toast.makeText(context, "Code SMARTALERT25 copied!", Toast.LENGTH_SHORT).show()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+                                colors = primaryActionButtonColors(true),
                                 shape = RoundedCornerShape(10.dp)
-                            ) { Text("Copy Code", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
+                            ) { Text("Copy Code", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold) }
                         }
                     }
                     Button(
@@ -2418,9 +2432,9 @@ fun SettingsListHome(
                             context.startActivity(Intent.createChooser(share, "Share Smart Alert"))
                         },
                         modifier = Modifier.fillMaxWidth().height(46.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+                        colors = primaryActionButtonColors(true),
                         shape = RoundedCornerShape(14.dp)
-                    ) { Text("Share Invite Link", fontWeight = FontWeight.ExtraBold) }
+                    ) { Text("Share Invite Link", color = Color.White, fontWeight = FontWeight.ExtraBold) }
                     Spacer(Modifier.height(10.dp))
                 }
 
@@ -2887,9 +2901,9 @@ fun CustomCalendarRangeSheet(
         Button(
             onClick = { onApply(startDayCal.timeInMillis, endDayCal.timeInMillis) },
             modifier = Modifier.fillMaxWidth().height(48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+            colors = primaryActionButtonColors(true),
             shape = RoundedCornerShape(14.dp)
-        ) { Text("Apply Date Range", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
+        ) { Text("Apply Date Range", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
         Spacer(Modifier.height(10.dp))
     }
 }
@@ -3028,9 +3042,9 @@ fun CustomShiftTimeSheet(
         Button(
             onClick = { onConfirm(tempHour, tempMin, tempAmpm) },
             modifier = Modifier.fillMaxWidth().height(48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+            colors = primaryActionButtonColors(true),
             shape = RoundedCornerShape(14.dp)
-        ) { Text("Confirm Reset Time", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
+        ) { Text("Confirm Reset Time", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp) }
         Spacer(Modifier.height(10.dp))
     }
 }
