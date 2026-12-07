@@ -318,7 +318,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 110) }, 105)
             }
             "gpay_bell" -> {
-                tg.startTone(ToneGenerator.TONE_CDMA_SOFT_PIP, 140)
+                tg.startTone(ToneGenerator.TONE_CDMA_PIP, 140)
                 mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_CDMA_CONFIRM, 180) }, 170)
             }
             "temple_bell" -> {
