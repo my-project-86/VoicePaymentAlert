@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -155,17 +157,19 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     primary = SapphireAvatar,
                     secondary = DeepRoyalIndigo,
                     background = SoftCanvasBg,
-                    surface = Color.White
+                    surface = Color.White,
+                    surfaceTint = Color.Transparent
                 )
             ) {
                 var showSplash by remember { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(1250)
+                    delay(1300)
                     showSplash = false
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     SmartAlertMainContainer(
+                        splashFinished = !showSplash,
                         onPlayTest = { playTestAudio() },
                         onPlayChimeOnly = { playChimeTone(it) }
                     )
@@ -241,8 +245,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 @Composable
 fun AnimatedLaunchSplash() {
     val scaleAnim = remember { Animatable(0.72f) }
-    val alphaAnim = remember { Animatable(0f) }
-
     val infiniteWave = rememberInfiniteTransition(label = "splashWave")
     val wavePulse by infiniteWave.animateFloat(
         initialValue = 0.92f,
@@ -252,7 +254,6 @@ fun AnimatedLaunchSplash() {
     )
 
     LaunchedEffect(Unit) {
-        alphaAnim.animateTo(1f, animationSpec = tween(350))
         scaleAnim.animateTo(
             targetValue = 1f,
             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
@@ -270,15 +271,14 @@ fun AnimatedLaunchSplash() {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // App Icon #5 Animated Emblem
             Box(
                 modifier = Modifier
                     .size(116.dp)
                     .scale(scaleAnim.value)
                     .shadow(20.dp, RoundedCornerShape(30.dp))
                     .clip(RoundedCornerShape(30.dp))
-                    .background(DeepRoyalIndigo)
-                    .border(1.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(30.dp)),
+                    .background(Brush.linearGradient(listOf(DeepRoyalIndigo, SapphireAvatar)))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(30.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize().scale(wavePulse)) {
@@ -286,15 +286,13 @@ fun AnimatedLaunchSplash() {
                     val h = size.height
                     val stroke = 3.5.dp.toPx()
 
-                    // Left Gold & Sky Soundwaves
-                    drawArc(GoldWaveAccent, 140f, 80f, false, Offset(w * 0.22f, h * 0.27f), Size(w * 0.56f, h * 0.46f), style = Stroke(stroke, cap = StrokeCap.Round))
-                    drawArc(SkyWaveAccent, 135f, 90f, false, Offset(w * 0.13f, h * 0.19f), Size(w * 0.74f, h * 0.62f), style = Stroke(stroke, cap = StrokeCap.Round))
+                    drawArc(GoldWaveAccent, 140f, 80f, false, Offset(w * 0.24f, h * 0.28f), Size(w * 0.52f, h * 0.44f), style = Stroke(stroke, cap = StrokeCap.Round))
+                    drawArc(SkyWaveAccent, 135f, 90f, false, Offset(w * 0.16f, h * 0.21f), Size(w * 0.68f, h * 0.58f), style = Stroke(stroke, cap = StrokeCap.Round))
 
-                    // Right Gold & Sky Soundwaves
-                    drawArc(GoldWaveAccent, -40f, 80f, false, Offset(w * 0.22f, h * 0.27f), Size(w * 0.56f, h * 0.46f), style = Stroke(stroke, cap = StrokeCap.Round))
-                    drawArc(SkyWaveAccent, -45f, 90f, false, Offset(w * 0.13f, h * 0.19f), Size(w * 0.74f, h * 0.62f), style = Stroke(stroke, cap = StrokeCap.Round))
+                    drawArc(GoldWaveAccent, -40f, 80f, false, Offset(w * 0.24f, h * 0.28f), Size(w * 0.52f, h * 0.44f), style = Stroke(stroke, cap = StrokeCap.Round))
+                    drawArc(SkyWaveAccent, -45f, 90f, false, Offset(w * 0.16f, h * 0.21f), Size(w * 0.68f, h * 0.58f), style = Stroke(stroke, cap = StrokeCap.Round))
                 }
-                Text("₹", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold)
+                Text("₹", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -305,9 +303,12 @@ fun AnimatedLaunchSplash() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SmartAlertMainContainer(onPlayTest: () -> Unit, onPlayChimeOnly: (String) -> Unit) {
+fun SmartAlertMainContainer(
+    splashFinished: Boolean,
+    onPlayTest: () -> Unit,
+    onPlayChimeOnly: (String) -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE) }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -315,7 +316,7 @@ fun SmartAlertMainContainer(onPlayTest: () -> Unit, onPlayChimeOnly: (String) ->
 
     var isPermissionOk by remember { mutableStateOf(checkListenerPermission(context)) }
     var isBatteryOk by remember { mutableStateOf(checkBatteryUnrestricted(context)) }
-    var gateCompleted by remember { mutableStateOf(prefs.getBoolean("first_time_gate_done", false) || (isPermissionOk && isBatteryOk)) }
+    var manualReviewSheet by remember { mutableStateOf(false) }
 
     var historyList by remember { mutableStateOf(loadTxnRecords(prefs)) }
     var masterOn by remember { mutableStateOf(prefs.getBoolean("master_enabled", true)) }
@@ -330,8 +331,7 @@ fun SmartAlertMainContainer(onPlayTest: () -> Unit, onPlayChimeOnly: (String) ->
                 historyList = loadTxnRecords(prefs)
                 masterOn = prefs.getBoolean("master_enabled", true)
                 if (isPermissionOk && isBatteryOk) {
-                    gateCompleted = true
-                    prefs.edit().putBoolean("first_time_gate_done", true).apply()
+                    manualReviewSheet = false
                 }
             }
         }
@@ -339,140 +339,234 @@ fun SmartAlertMainContainer(onPlayTest: () -> Unit, onPlayChimeOnly: (String) ->
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
-    // Mandatory First-Time Permission Gate Bottom Sheet
-    if (!gateCompleted) {
-        ModalBottomSheet(
-            onDismissRequest = { /* Mandatory gate */ },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    val showPermissionGate = splashFinished && (!isPermissionOk || !isBatteryOk || manualReviewSheet)
+
+    // Non-dismissible Permission Gate Dialog (Appears AFTER Splash Screen finishes, cannot be closed by tapping outside)
+    if (showPermissionGate) {
+        Dialog(
+            onDismissRequest = {
+                if (isPermissionOk && isBatteryOk) manualReviewSheet = false
+            },
+            properties = DialogProperties(
+                dismissOnBackPress = isPermissionOk && isBatteryOk,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false
+            )
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(46.dp).clip(CircleShape).background(SapphireAvatar),
-                        contentAlignment = Alignment.Center
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                    color = Color.White
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Required App Permissions", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
-                        Text("Grant both permissions below to unlock Smart Alert", fontSize = 11.sp, color = Color.Gray)
-                    }
-                }
+                        Box(
+                            modifier = Modifier
+                                .width(40.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE2E8F0))
+                                .align(Alignment.CenterHorizontally)
+                        )
 
-                // Permission 1: Notification Listener
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    },
-                    color = if (isPermissionOk) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.5.dp, if (isPermissionOk) SapphireAvatar else Color(0xFFE2E8F0))
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
-                            if (isPermissionOk) Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold)
-                            else Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Notification Listener Access", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
-                            Text("Reads PhonePe, GPay, Paytm & Bank SMS alerts", fontSize = 10.sp, color = Color.Gray)
-                        }
-                        Surface(
-                            color = if (isPermissionOk) Color(0xFFE0E7FF) else SapphireAvatar,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                if (isPermissionOk) "Allowed ✓" else "Allow",
-                                color = if (isPermissionOk) SapphireAvatar else Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Permission 2: Unrestricted Battery
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        try {
-                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                data = Uri.parse("package:${context.packageName}")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(44.dp).clip(CircleShape).background(SapphireAvatar),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                             }
-                            context.startActivity(intent)
-                        } catch (_: Exception) {
-                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Required App Permissions", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
+                                Text("Grant both permissions below to continue", fontSize = 11.sp, color = Color.Gray)
+                            }
+                            if (isPermissionOk && isBatteryOk) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF1F5F9))
+                                        .clickable { manualReviewSheet = false },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(16.dp))
+                                }
+                            }
                         }
-                    },
-                    color = if (isBatteryOk) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.5.dp, if (isBatteryOk) SapphireAvatar else Color(0xFFE2E8F0))
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
-                            if (isBatteryOk) Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold)
-                            else Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Unrestricted Background Battery", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
-                            Text("Keeps voice alerts active when screen is locked", fontSize = 10.sp, color = Color.Gray)
-                        }
+
+                        // Permission 1: Notification Listener (If already Allowed, tapping does NOT reopen settings)
+                        val row1Shape = RoundedCornerShape(18.dp)
                         Surface(
-                            color = if (isBatteryOk) Color(0xFFE0E7FF) else SapphireAvatar,
-                            shape = RoundedCornerShape(10.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(row1Shape)
+                                .clickable {
+                                    if (isPermissionOk) {
+                                        Toast.makeText(context, "Notification Access is already Allowed ✓", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                    }
+                                },
+                            color = if (isPermissionOk) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
+                            shape = row1Shape,
+                            border = BorderStroke(1.5.dp, if (isPermissionOk) SapphireAvatar else Color(0xFFE2E8F0))
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(40.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
+                                    if (isPermissionOk) Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                                    else Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("1. Notification Listener Access", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
+                                    Text("Reads PhonePe, GPay, Paytm & Bank SMS alerts", fontSize = 10.sp, color = Color.Gray)
+                                }
+                                Surface(
+                                    color = if (isPermissionOk) Color(0xFFE0E7FF) else SapphireAvatar,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        if (isPermissionOk) "Allowed ✓" else "Allow",
+                                        color = if (isPermissionOk) SapphireAvatar else Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Android 13/14/15 Restricted Setting Helper Box (Shown when Notification Listener is not yet enabled)
+                        if (!isPermissionOk) {
+                            val appInfoShape = RoundedCornerShape(14.dp)
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(appInfoShape)
+                                    .clickable {
+                                        val infoIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                            data = Uri.parse("package:${context.packageName}")
+                                        }
+                                        context.startActivity(infoIntent)
+                                    },
+                                color = Color(0xFFFFFBEB),
+                                shape = appInfoShape,
+                                border = BorderStroke(1.dp, Color(0xFFFDE68A))
+                            ) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Info, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Option greyed out / disabled?", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF92400E))
+                                        Text("Tap here → App Info → Top-right 3 dots (⋮) → Allow restricted settings", fontSize = 10.sp, color = Color(0xFFB45309))
+                                    }
+                                    Text("Open →", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF92400E))
+                                }
+                            }
+                        }
+
+                        // Permission 2: Unrestricted Battery Optimization
+                        val row2Shape = RoundedCornerShape(18.dp)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(row2Shape)
+                                .clickable {
+                                    if (isBatteryOk) {
+                                        Toast.makeText(context, "Battery Optimization is already Unrestricted ✓", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        try {
+                                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (_: Exception) {
+                                            try {
+                                                val infoIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                    data = Uri.parse("package:${context.packageName}")
+                                                }
+                                                context.startActivity(infoIntent)
+                                            } catch (_: Exception) {
+                                                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                            }
+                                        }
+                                    }
+                                },
+                            color = if (isBatteryOk) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
+                            shape = row2Shape,
+                            border = BorderStroke(1.5.dp, if (isBatteryOk) SapphireAvatar else Color(0xFFE2E8F0))
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(40.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
+                                    if (isBatteryOk) Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                                    else Icon(Icons.Rounded.Bolt, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("2. Unrestricted Background Battery", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
+                                    Text("Keeps voice alerts active when screen is locked", fontSize = 10.sp, color = Color.Gray)
+                                }
+                                Surface(
+                                    color = if (isBatteryOk) Color(0xFFE0E7FF) else SapphireAvatar,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        if (isBatteryOk) "Allowed ✓" else "Allow",
+                                        color = if (isBatteryOk) SapphireAvatar else Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        val bothReady = isPermissionOk && isBatteryOk
+                        Button(
+                            onClick = {
+                                if (bothReady) {
+                                    manualReviewSheet = false
+                                } else {
+                                    Toast.makeText(context, "Please allow both permissions above to continue", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (bothReady) SapphireAvatar else Color(0xFFCBD5E1)
+                            ),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
                             Text(
-                                if (isBatteryOk) "Allowed ✓" else "Allow",
-                                color = if (isBatteryOk) SapphireAvatar else Color.White,
+                                if (bothReady) "Continue to Smart Alert →" else "Grant Both Permissions to Continue",
+                                color = if (bothReady) Color.White else Color(0xFF64748B),
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                fontSize = 13.sp
                             )
                         }
-                    }
-                }
 
-                val bothReady = isPermissionOk && isBatteryOk
-                Button(
-                    onClick = {
-                        if (bothReady) {
-                            gateCompleted = true
-                            prefs.edit().putBoolean("first_time_gate_done", true).apply()
-                        } else {
-                            Toast.makeText(context, "Please allow both permissions above to continue", Toast.LENGTH_SHORT).show()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(16.dp).clip(CircleShape).background(Color(0xFFE0E7FF)), contentAlignment = Alignment.Center) {
+                                Text("✓", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Text("100% Secure • Made in India", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (bothReady) SapphireAvatar else Color(0xFFCBD5E1)
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(
-                        if (bothReady) "Continue to Smart Alert →" else "Grant Both Permissions to Continue",
-                        color = if (bothReady) Color.White else Color(0xFF64748B),
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.size(16.dp).clip(CircleShape).background(Color(0xFFE0E7FF)), contentAlignment = Alignment.Center) {
-                        Text("✓", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Text("100% Secure • Made in India", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -482,11 +576,11 @@ fun SmartAlertMainContainer(onPlayTest: () -> Unit, onPlayChimeOnly: (String) ->
         Box(modifier = Modifier.fillMaxSize().padding(bottom = 78.dp)) {
             when (selectedTab) {
                 0 -> HomeScreen(
-                    isPermissionOk = isPermissionOk,
+                    isPermissionOk = isPermissionOk && isBatteryOk,
                     masterOn = masterOn,
                     allTxns = historyList,
                     onTestClick = onPlayTest,
-                    onOpenPermissions = { gateCompleted = false },
+                    onOpenPermissions = { manualReviewSheet = true },
                     onViewAll = { filterId ->
                         sharedLedgerFilter = filterId
                         selectedTab = 1
@@ -508,21 +602,21 @@ fun SmartAlertMainContainer(onPlayTest: () -> Unit, onPlayChimeOnly: (String) ->
                         masterOn = it
                         prefs.edit().putBoolean("master_enabled", it).apply()
                     },
-                    onOpenPermissionGate = { gateCompleted = false },
+                    onOpenPermissionGate = { manualReviewSheet = true },
                     onPlayChimeOnly = onPlayChimeOnly,
                     onTestVoice = onPlayTest
                 )
             }
         }
 
-        // Light & Airy Floating Pill Dock Navbar (Home | Ledger | My QR | Settings)
+        // Light & Airy Floating Pill Dock Navbar
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
-            color = Color.White.copy(alpha = 0.97f),
+            color = Color.White,
             shadowElevation = 10.dp,
             border = BorderStroke(1.dp, Color(0xFFE2E8F0))
         ) {
@@ -539,14 +633,17 @@ fun SmartAlertMainContainer(onPlayTest: () -> Unit, onPlayChimeOnly: (String) ->
                 )
                 navItems.forEach { (label, icon, idx) ->
                     val active = selectedTab == idx
+                    val pillShape = RoundedCornerShape(16.dp)
                     if (active) {
                         Surface(
-                            modifier = Modifier.clickable {
-                                selectedTab = idx
-                                settingsSubPage = null
-                            },
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .clickable {
+                                    selectedTab = idx
+                                    settingsSubPage = null
+                                },
                             color = Color(0xFFEEF2FF),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = pillShape,
                             border = BorderStroke(1.dp, Color(0xFFE0E7FF))
                         ) {
                             Row(
@@ -561,7 +658,7 @@ fun SmartAlertMainContainer(onPlayTest: () -> Unit, onPlayChimeOnly: (String) ->
                     } else {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(pillShape)
                                 .clickable {
                                     selectedTab = idx
                                     settingsSubPage = null
@@ -693,13 +790,15 @@ fun HomeScreen(
                         .padding(top = 84.dp, start = 18.dp, end = 18.dp)
                         .fillMaxWidth()
                 ) {
-                    Card(
+                    // Pure Crisp White Hero Card (Fixed purple tint using Surface with tonalElevation = 0.dp)
+                    Surface(
                         modifier = Modifier
                             .padding(top = 32.dp)
                             .fillMaxWidth(),
                         shape = RoundedCornerShape(26.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                        color = Color.White,
+                        tonalElevation = 0.dp,
+                        shadowElevation = 6.dp,
                         border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                     ) {
                         Column(
@@ -708,10 +807,11 @@ fun HomeScreen(
                                 .padding(top = 42.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            val pillShape = RoundedCornerShape(10.dp)
                             Surface(
-                                modifier = Modifier.clickable { showFilterSheet = true },
+                                modifier = Modifier.clip(pillShape).clickable { showFilterSheet = true },
                                 color = Color(0xFFEEF2FF),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = pillShape
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -754,7 +854,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFFEEF2F7))
+                                    .background(Color(0xFFF1F5F9))
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -801,6 +901,7 @@ fun HomeScreen(
                         modifier = Modifier.size(64.dp).align(Alignment.TopCenter),
                         shape = CircleShape,
                         color = Color.White,
+                        tonalElevation = 0.dp,
                         shadowElevation = 6.dp,
                         border = BorderStroke(1.5.dp, Color(0xFFE0E7FF))
                     ) {
@@ -833,10 +934,12 @@ fun HomeScreen(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Card(
-                    modifier = Modifier.weight(1f).clickable { onTestClick() },
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                val tileShape = RoundedCornerShape(22.dp)
+                Surface(
+                    modifier = Modifier.weight(1f).clip(tileShape).clickable { onTestClick() },
+                    shape = tileShape,
+                    color = Color.White,
+                    tonalElevation = 0.dp,
                     border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                 ) {
                     Column(Modifier.padding(14.dp)) {
@@ -849,10 +952,11 @@ fun HomeScreen(
                     }
                 }
 
-                Card(
-                    modifier = Modifier.weight(1f).clickable { onOpenPermissions() },
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                Surface(
+                    modifier = Modifier.weight(1f).clip(tileShape).clickable { onOpenPermissions() },
+                    shape = tileShape,
+                    color = Color.White,
+                    tonalElevation = 0.dp,
                     border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                 ) {
                     Column(Modifier.padding(14.dp)) {
@@ -878,16 +982,27 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Recent Payments", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A), modifier = Modifier.weight(1f))
-                Text("See All", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar, modifier = Modifier.clickable { onViewAll(amountFilterId) })
+                Text(
+                    "See All",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = SapphireAvatar,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onViewAll(amountFilterId) }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
             }
         }
 
         if (allTxns.isEmpty()) {
             item {
-                Card(
+                Surface(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp).fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(18.dp)
+                    color = Color.White,
+                    tonalElevation = 0.dp,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                 ) {
                     Column(
                         modifier = Modifier.padding(26.dp).fillMaxWidth(),
@@ -915,10 +1030,11 @@ fun TxnItemCard(txn: TxnRecord) {
         txn.source.contains("Paytm", true) -> Color(0xFF00BAF2)
         else -> SapphireAvatar
     }
-    Card(
+    Surface(
         modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp).fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        color = Color.White,
+        tonalElevation = 0.dp,
         border = BorderStroke(1.dp, Color(0xFFE2E8F0))
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -956,18 +1072,21 @@ fun CleanFilterBottomSheet(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(32.dp))
             Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF0F172A), modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-            IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+            Box(
+                modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onClose() },
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
             }
         }
 
-        // Clean text + checkmark rows (NO avatars/icons as requested)
         options.forEach { f ->
             val sel = f.id == selectedId
+            val rowShape = RoundedCornerShape(16.dp)
             Surface(
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(f.id) },
+                modifier = Modifier.fillMaxWidth().clip(rowShape).clickable { onSelect(f.id) },
                 color = if (sel) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
-                shape = RoundedCornerShape(16.dp),
+                shape = rowShape,
                 border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else Color(0xFFE2E8F0))
             ) {
                 Row(
@@ -1078,10 +1197,11 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
                 )
             }
 
+            val btnShape = RoundedCornerShape(12.dp)
             Surface(
-                modifier = Modifier.clickable { showFilterSheet = true },
+                modifier = Modifier.clip(btnShape).clickable { showFilterSheet = true },
                 color = Color(0xFFEEF2FF),
-                shape = RoundedCornerShape(12.dp),
+                shape = btnShape,
                 border = BorderStroke(1.dp, Color(0xFFE0E7FF))
             ) {
                 Row(
@@ -1167,10 +1287,11 @@ fun MyQrScreen(prefs: android.content.SharedPreferences) {
                 Text("Merchant Payment QR", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
                 Text("Show QR to receive instant voice alerts", fontSize = 11.sp, color = Color.Gray)
             }
+            val editShape = RoundedCornerShape(12.dp)
             Surface(
-                modifier = Modifier.clickable { showEditSheet = true },
+                modifier = Modifier.clip(editShape).clickable { showEditSheet = true },
                 color = Color(0xFFEEF2FF),
-                shape = RoundedCornerShape(12.dp),
+                shape = editShape,
                 border = BorderStroke(1.dp, Color(0xFFE0E7FF))
             ) {
                 Text("Edit QR", color = SapphireAvatar, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -1181,10 +1302,11 @@ fun MyQrScreen(prefs: android.content.SharedPreferences) {
             modifier = Modifier.fillMaxSize().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                color = Color.White,
+                tonalElevation = 0.dp,
                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
             ) {
                 Column(
@@ -1199,7 +1321,6 @@ fun MyQrScreen(prefs: android.content.SharedPreferences) {
                     Text(shopName, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF0F172A))
                     Text(upiId, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Gray)
 
-                    // Crisp Vector QR Matrix Graphic
                     Box(
                         modifier = Modifier
                             .size(210.dp)
@@ -1212,7 +1333,6 @@ fun MyQrScreen(prefs: android.content.SharedPreferences) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val u = size.width / 10f
                             val dark = DeepRoyalIndigo
-                            // 3 Finder Squares
                             drawRect(dark, Offset(0f, 0f), Size(u * 2.8f, u * 2.8f), style = Stroke(u * 0.45f))
                             drawRect(dark, Offset(u * 0.75f, u * 0.75f), Size(u * 1.3f, u * 1.3f))
 
@@ -1222,7 +1342,6 @@ fun MyQrScreen(prefs: android.content.SharedPreferences) {
                             drawRect(dark, Offset(0f, u * 7.2f), Size(u * 2.8f, u * 2.8f), style = Stroke(u * 0.45f))
                             drawRect(dark, Offset(u * 0.75f, u * 7.95f), Size(u * 1.3f, u * 1.3f))
 
-                            // Data Modules
                             val dots = listOf(
                                 4 to 0, 5 to 1, 4 to 2, 6 to 2, 0 to 4, 2 to 4, 7 to 4, 9 to 4,
                                 1 to 5, 8 to 5, 4 to 7, 6 to 7, 5 to 8, 7 to 8, 9 to 8, 4 to 9, 8 to 9
@@ -1283,6 +1402,7 @@ fun MyQrScreen(prefs: android.content.SharedPreferences) {
 fun AlignedSubPageTopBar(title: String, subtitle: String, onBack: () -> Unit, trailingAction: (@Composable () -> Unit)? = null) {
     Surface(
         color = Color.White,
+        tonalElevation = 0.dp,
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1292,7 +1412,6 @@ fun AlignedSubPageTopBar(title: String, subtitle: String, onBack: () -> Unit, tr
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Properly centered circular Back Button
             Box(
                 modifier = Modifier
                     .size(38.dp)
@@ -1326,7 +1445,6 @@ fun AlignedSubPageTopBar(title: String, subtitle: String, onBack: () -> Unit, tr
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsContainer(
     prefs: android.content.SharedPreferences,
@@ -1400,13 +1518,14 @@ fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit)
             subtitle = "${installedApps.count { enabledMap[it.source.packageName] == true }} of ${installedApps.size} apps active",
             onBack = onBack,
             trailingAction = {
+                val rescanShape = RoundedCornerShape(12.dp)
                 Surface(
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.clip(rescanShape).clickable {
                         installedApps = PaymentSources.getInstalledSources(context)
                         installedApps.forEach { enabledMap[it.source.packageName] = prefs.getBoolean("src_${it.source.packageName}", true) }
                     },
                     color = Color(0xFFEEF2FF),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = rescanShape
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Refresh, contentDescription = null, tint = SapphireAvatar, modifier = Modifier.size(14.dp))
@@ -1423,9 +1542,10 @@ fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit)
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                Card(
+                Surface(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFEEF2FF)),
+                    color = Color(0xFFEEF2FF),
+                    tonalElevation = 0.dp,
                     border = BorderStroke(1.dp, Color(0xFFE0E7FF))
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1452,9 +1572,10 @@ fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit)
             items(installedApps) { item ->
                 val pkg = item.source.packageName
                 val isChecked = enabledMap[pkg] ?: true
-                Card(
+                Surface(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    color = Color.White,
+                    tonalElevation = 0.dp,
                     border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1503,7 +1624,10 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(32.dp))
                     Text("Select Your Language", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF0F172A), modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                    IconButton(onClick = { showLangSheet = false }, modifier = Modifier.size(32.dp)) {
+                    Box(
+                        modifier = Modifier.size(32.dp).clip(CircleShape).clickable { showLangSheet = false },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1511,14 +1635,15 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
                 LazyColumn(modifier = Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(PaymentSources.SUPPORTED_LANGUAGES) { lang ->
                         val sel = lang.code == langMode
+                        val rowShape = RoundedCornerShape(16.dp)
                         Surface(
-                            modifier = Modifier.fillMaxWidth().clickable {
+                            modifier = Modifier.fillMaxWidth().clip(rowShape).clickable {
                                 langMode = lang.code
                                 prefs.edit().putString("lang_mode", lang.code).apply()
                                 showLangSheet = false
                             },
                             color = if (sel) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = rowShape,
                             border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else Color(0xFFE2E8F0))
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1552,17 +1677,19 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
         )
 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Card(
+            Surface(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                color = Color.White,
+                tonalElevation = 0.dp,
                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Announcement Language", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                    val langCardShape = RoundedCornerShape(16.dp)
                     Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { showLangSheet = true },
+                        modifier = Modifier.fillMaxWidth().clip(langCardShape).clickable { showLangSheet = true },
                         color = Color(0xFFF8FAFC),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = langCardShape,
                         border = BorderStroke(1.5.dp, Color(0xFFE2E8F0))
                     ) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1584,13 +1711,14 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf("short" to "Amount Only", "app" to "With App Name").forEach { (id, label) ->
                             val active = templateMode == id
+                            val chipShape = RoundedCornerShape(12.dp)
                             Surface(
-                                modifier = Modifier.weight(1f).clickable {
+                                modifier = Modifier.weight(1f).clip(chipShape).clickable {
                                     templateMode = id
                                     prefs.edit().putString("template_mode", id).apply()
                                 },
                                 color = if (active) Color(0xFFEEF2FF) else Color.White,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = chipShape,
                                 border = BorderStroke(1.5.dp, if (active) SapphireAvatar else Color(0xFFE2E8F0))
                             ) {
                                 Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
@@ -1601,7 +1729,7 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
                     }
 
                     Surface(
-                        color = Color(0xFFEEF2F7),
+                        color = Color(0xFFF1F5F9),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1689,9 +1817,10 @@ fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Un
             }
 
             itemsIndexed(members) { idx, m ->
-                Card(
+                Surface(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    color = Color.White,
+                    tonalElevation = 0.dp,
                     border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1716,9 +1845,10 @@ fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Un
             }
 
             item {
-                Card(
+                Surface(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    color = Color.White,
+                    tonalElevation = 0.dp,
                     border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1851,14 +1981,15 @@ fun SettingsListHome(
 
                     CHIME_OPTIONS.forEach { c ->
                         val sel = chimeType == c.id
+                        val optShape = RoundedCornerShape(14.dp)
                         Surface(
-                            modifier = Modifier.fillMaxWidth().clickable {
+                            modifier = Modifier.fillMaxWidth().clip(optShape).clickable {
                                 chimeType = c.id
                                 prefs.edit().putString("chime_type", c.id).apply()
                                 onPlayChimeOnly(c.id)
                             },
                             color = if (sel) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = optShape,
                             border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else Color(0xFFE2E8F0))
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1889,13 +2020,14 @@ fun SettingsListHome(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf(0, 10, 50, 100).forEach { amt ->
                             val sel = minAmount == amt
+                            val amtShape = RoundedCornerShape(12.dp)
                             Surface(
-                                modifier = Modifier.weight(1f).clickable {
+                                modifier = Modifier.weight(1f).clip(amtShape).clickable {
                                     minAmount = amt
                                     prefs.edit().putInt("min_alert_amount", amt).apply()
                                 },
-                                color = if (sel) SapphireAvatar else Color(0xFFEEF2F7),
-                                shape = RoundedCornerShape(12.dp)
+                                color = if (sel) SapphireAvatar else Color(0xFFF1F5F9),
+                                shape = amtShape
                             ) {
                                 Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                                     Text(if (amt == 0) "All" else "₹$amt+", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) Color.White else Color(0xFF475569))
@@ -1912,10 +2044,11 @@ fun SettingsListHome(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(1, 2).forEach { c ->
                                 val sel = repeatCount == c
+                                val repShape = RoundedCornerShape(10.dp)
                                 Surface(
-                                    modifier = Modifier.clickable { repeatCount = c; prefs.edit().putInt("repeat_count", c).apply() },
-                                    color = if (sel) SapphireAvatar else Color(0xFFEEF2F7),
-                                    shape = RoundedCornerShape(10.dp)
+                                    modifier = Modifier.clip(repShape).clickable { repeatCount = c; prefs.edit().putInt("repeat_count", c).apply() },
+                                    color = if (sel) SapphireAvatar else Color(0xFFF1F5F9),
+                                    shape = repShape
                                 ) {
                                     Text("${c}x", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) Color.White else Color.Gray, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
                                 }
@@ -1955,25 +2088,26 @@ fun SettingsListHome(
                     }
                     if (autoResetEnabled) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            val optShape = RoundedCornerShape(12.dp)
                             Surface(
-                                modifier = Modifier.weight(1f).clickable {
+                                modifier = Modifier.weight(1f).clip(optShape).clickable {
                                     autoResetMode = "default"
                                     prefs.edit().putString("auto_reset_mode", "default").apply()
                                 },
-                                color = if (autoResetMode == "default") SapphireAvatar else Color(0xFFEEF2F7),
-                                shape = RoundedCornerShape(12.dp)
+                                color = if (autoResetMode == "default") SapphireAvatar else Color(0xFFF1F5F9),
+                                shape = optShape
                             ) {
                                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                                     Text("Default (12:00 AM)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (autoResetMode == "default") Color.White else Color(0xFF475569))
                                 }
                             }
                             Surface(
-                                modifier = Modifier.weight(1f).clickable {
+                                modifier = Modifier.weight(1f).clip(optShape).clickable {
                                     activeBottomSheet = null
                                     showTimeBottomSheet = true
                                 },
-                                color = if (autoResetMode == "custom") SapphireAvatar else Color(0xFFEEF2F7),
-                                shape = RoundedCornerShape(12.dp)
+                                color = if (autoResetMode == "custom") SapphireAvatar else Color(0xFFF1F5F9),
+                                shape = optShape
                             ) {
                                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
                                     Text(if (autoResetMode == "custom") "Custom ($formattedCustom)" else "Custom Time", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (autoResetMode == "custom") Color.White else Color(0xFF475569))
@@ -1989,13 +2123,14 @@ fun SettingsListHome(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("Contact Support", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
+                    val mailShape = RoundedCornerShape(16.dp)
                     Surface(
-                        modifier = Modifier.fillMaxWidth().clickable {
+                        modifier = Modifier.fillMaxWidth().clip(mailShape).clickable {
                             val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@smartalert.in"))
                             context.startActivity(Intent.createChooser(mail, "Email Support"))
                         },
                         color = Color(0xFFF8FAFC),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = mailShape,
                         border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                     ) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2088,10 +2223,11 @@ fun SettingsListHome(
 
         // Quick Master Speaker Card
         item {
-            Card(
+            Surface(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = DeepRoyalIndigo)
+                color = DeepRoyalIndigo,
+                tonalElevation = 0.dp
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2123,10 +2259,12 @@ fun SettingsListHome(
         // Clean Settings List Group 1
         item {
             Text("SOUNDBOX & PAYMENT APPS", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
-            Card(
-                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+            val cardShape = RoundedCornerShape(24.dp)
+            Surface(
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape),
+                shape = cardShape,
+                color = Color.White,
+                tonalElevation = 0.dp,
                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
             ) {
                 Column {
@@ -2168,10 +2306,12 @@ fun SettingsListHome(
         // Clean Settings List Group 2
         item {
             Text("RULES & SCHEDULE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            Card(
-                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+            val cardShape = RoundedCornerShape(24.dp)
+            Surface(
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape),
+                shape = cardShape,
+                color = Color.White,
+                tonalElevation = 0.dp,
                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
             ) {
                 Column {
@@ -2203,10 +2343,12 @@ fun SettingsListHome(
         // Clean Settings List Group 3
         item {
             Text("HELP, SUPPORT & COMMUNITY", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            Card(
-                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+            val cardShape = RoundedCornerShape(24.dp)
+            Surface(
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape),
+                shape = cardShape,
+                color = Color.White,
+                tonalElevation = 0.dp,
                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
             ) {
                 Column {
@@ -2321,7 +2463,12 @@ fun CustomCalendarRangeSheet(
                 Text("Select Date Range", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
                 Text("Tap start date, then tap end date", fontSize = 11.sp, color = Color.Gray)
             }
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray) }
+            Box(
+                modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onClose() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray)
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -2354,11 +2501,21 @@ fun CustomCalendarRangeSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = { if (viewMonth == 0) { viewMonth = 11; viewYear-- } else viewMonth-- }, modifier = Modifier.size(30.dp).background(Color.White, RoundedCornerShape(8.dp))) {
+            Box(
+                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).clickable {
+                    if (viewMonth == 0) { viewMonth = 11; viewYear-- } else viewMonth--
+                },
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = SapphireAvatar)
             }
             Text(fmtMonthYear.format(monthHeaderCal.time), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
-            IconButton(onClick = { if (viewMonth == 11) { viewMonth = 0; viewYear++ } else viewMonth++ }, modifier = Modifier.size(30.dp).background(Color.White, RoundedCornerShape(8.dp))) {
+            Box(
+                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).clickable {
+                    if (viewMonth == 11) { viewMonth = 0; viewYear++ } else viewMonth++
+                },
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = SapphireAvatar)
             }
         }
@@ -2458,7 +2615,12 @@ fun CustomShiftTimeSheet(
                 Text("Set Daily Reset Time", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
                 Text("Choose when today's counter resets to ₹0.00", fontSize = 11.sp, color = Color.Gray)
             }
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray) }
+            Box(
+                modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onClose() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray)
+            }
         }
 
         Surface(color = SapphireAvatar, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
@@ -2482,12 +2644,13 @@ fun CustomShiftTimeSheet(
                     Triple(9, 0, "AM") to "09:00 AM",
                     Triple(10, 0, "PM") to "10:00 PM"
                 ).forEach { (preset, label) ->
+                    val pShape = RoundedCornerShape(10.dp)
                     Surface(
-                        modifier = Modifier.weight(1f).clickable {
+                        modifier = Modifier.weight(1f).clip(pShape).clickable {
                             tempHour = preset.first; tempMin = preset.second; tempAmpm = preset.third
                         },
                         color = Color(0xFFF1F5F9),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = pShape
                     ) {
                         Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                             Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
@@ -2503,10 +2666,11 @@ fun CustomShiftTimeSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     rowHours.forEach { h ->
                         val active = tempHour == h
+                        val hShape = RoundedCornerShape(10.dp)
                         Surface(
-                            modifier = Modifier.weight(1f).clickable { tempHour = h },
+                            modifier = Modifier.weight(1f).clip(hShape).clickable { tempHour = h },
                             color = if (active) SapphireAvatar else Color(0xFFF1F5F9),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = hShape
                         ) {
                             Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                 Text(String.format(Locale.US, "%02d", h), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else Color(0xFF1E293B))
@@ -2523,10 +2687,11 @@ fun CustomShiftTimeSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(0, 15, 30, 45).forEach { m ->
                         val active = tempMin == m
+                        val mShape = RoundedCornerShape(10.dp)
                         Surface(
-                            modifier = Modifier.weight(1f).clickable { tempMin = m },
+                            modifier = Modifier.weight(1f).clip(mShape).clickable { tempMin = m },
                             color = if (active) SapphireAvatar else Color(0xFFF1F5F9),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = mShape
                         ) {
                             Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                 Text(String.format(Locale.US, "%02d", m), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else Color(0xFF1E293B))
@@ -2540,10 +2705,11 @@ fun CustomShiftTimeSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("AM", "PM").forEach { ap ->
                         val active = tempAmpm == ap
+                        val apShape = RoundedCornerShape(10.dp)
                         Surface(
-                            modifier = Modifier.weight(1f).clickable { tempAmpm = ap },
+                            modifier = Modifier.weight(1f).clip(apShape).clickable { tempAmpm = ap },
                             color = if (active) SapphireAvatar else Color(0xFFF1F5F9),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = apShape
                         ) {
                             Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                 Text(ap, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else Color(0xFF1E293B))
