@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
@@ -76,8 +77,56 @@ import java.util.Locale
 val DeepRoyalIndigo = Color(0xFF1E1B4B)
 val SapphireAvatar = Color(0xFF3730A3)
 val SoftCanvasBg = Color(0xFFECEFF6)
+val DarkCanvasBg = Color(0xFF0B0F19)
+val DarkCardBg = Color(0xFF151B2B)
+val DarkElevatedBg = Color(0xFF1E263B)
+val DarkBorderColor = Color(0xFF28324A)
 val GoldWaveAccent = Color(0xFFF59E0B)
 val SkyWaveAccent = Color(0xFF38BDF8)
+
+data class AppUiPalette(
+    val isDark: Boolean,
+    val canvasBg: Color,
+    val cardBg: Color,
+    val elevatedBg: Color,
+    val borderColor: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val pillBg: Color,
+    val pillSelectedBg: Color,
+    val pillSelectedText: Color,
+    val navBg: Color
+)
+
+fun appPalette(darkTheme: Boolean): AppUiPalette = if (darkTheme) {
+    AppUiPalette(
+        isDark = true,
+        canvasBg = DarkCanvasBg,
+        cardBg = DarkCardBg,
+        elevatedBg = DarkElevatedBg,
+        borderColor = DarkBorderColor,
+        textPrimary = Color(0xFFF8FAFC),
+        textSecondary = Color(0xFF94A3B8),
+        pillBg = Color(0xFF1E263B),
+        pillSelectedBg = Color(0xFF312E81),
+        pillSelectedText = Color.White,
+        navBg = DarkCardBg
+    )
+} else {
+    AppUiPalette(
+        isDark = false,
+        canvasBg = SoftCanvasBg,
+        cardBg = Color.White,
+        elevatedBg = Color(0xFFF1F5F9),
+        borderColor = Color(0xFFE2E8F0),
+        textPrimary = Color(0xFF0F172A),
+        textSecondary = Color(0xFF64748B),
+        pillBg = Color(0xFFEEF2FF),
+        pillSelectedBg = Color(0xFFEEF2FF),
+        pillSelectedText = SapphireAvatar,
+        navBg = Color.White
+    )
+}
 
 data class TxnRecord(
     val source: String,
@@ -107,12 +156,12 @@ data class TeamMember(
 )
 
 val CHIME_OPTIONS = listOf(
-    ChimeOption("dingdong", "Classic Ding-Dong", "Standard merchant soundbox two-note chime"),
-    ChimeOption("paytm_chime", "Paytm-Style Chime", "Crisp ascending fintech bell melody"),
-    ChimeOption("phonepe_tone", "PhonePe-Style Tone", "Fast double-pulse confirmation ping"),
-    ChimeOption("gpay_bell", "GPay-Style Ripple", "Soft harmonic two-tone sparkle"),
-    ChimeOption("coin", "Gold Coin Drop", "Bright metallic coin clink sound"),
-    ChimeOption("temple_bell", "Shop Morning Bell", "Warm resonant brass chime"),
+    ChimeOption("coin", "Coin Drop", "Bright double coin clink (Default)"),
+    ChimeOption("dingdong", "Classic Ding-Dong", "Two-note soundbox chime"),
+    ChimeOption("paytm_chime", "Paytm-Style Chime", "Three-step rising alert tone"),
+    ChimeOption("phonepe_tone", "PhonePe-Style Tone", "Rapid double confirmation ping"),
+    ChimeOption("gpay_bell", "GPay-Style Ripple", "Soft harmonic bell pulse"),
+    ChimeOption("temple_bell", "Shop Morning Bell", "Long steady brass chime"),
     ChimeOption("none", "No Chime (Voice Only)", "Speak amount immediately without bell")
 )
 
@@ -147,20 +196,36 @@ fun langBadgeFor(code: String): String = when (code) {
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(android.R.style.Theme_DeviceDefault_NoActionBar)
         window.setBackgroundDrawableResource(android.R.color.transparent)
+        window.decorView.setBackgroundColor(android.graphics.Color.parseColor("#1E1B4B"))
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         setContent {
+            val prefs = remember { getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE) }
+            val darkTheme = remember { mutableStateOf(prefs.getBoolean("dark_theme", false)) }
+
             MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = SapphireAvatar,
-                    secondary = DeepRoyalIndigo,
-                    background = DeepRoyalIndigo,
-                    surface = Color.White,
-                    surfaceTint = Color.Transparent
-                )
+                colorScheme = if (darkTheme.value) {
+                    darkColorScheme(
+                        primary = SapphireAvatar,
+                        secondary = DeepRoyalIndigo,
+                        background = DarkCanvasBg,
+                        surface = DarkCardBg,
+                        surfaceTint = Color.Transparent
+                    )
+                } else {
+                    lightColorScheme(
+                        primary = SapphireAvatar,
+                        secondary = DeepRoyalIndigo,
+                        background = SoftCanvasBg,
+                        surface = Color.White,
+                        surfaceTint = Color.Transparent
+                    )
+                }
             ) {
                 var showSplash by remember { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
@@ -171,14 +236,19 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 Box(modifier = Modifier.fillMaxSize().background(DeepRoyalIndigo)) {
                     SmartAlertMainContainer(
                         splashFinished = !showSplash,
+                        darkTheme = darkTheme.value,
+                        onThemeChange = { isDark ->
+                            darkTheme.value = isDark
+                            prefs.edit().putBoolean("dark_theme", isDark).apply()
+                        },
                         onPlayTest = { playTestAudio() },
                         onPlayChimeOnly = { playChimeTone(it) }
                     )
 
                     AnimatedVisibility(
                         visible = showSplash,
-                        enter = fadeIn(),
-                        exit = fadeOut(animationSpec = tween(380))
+                        enter = fadeIn(animationSpec = tween(120)),
+                        exit = fadeOut(animationSpec = tween(360))
                     ) {
                         AnimatedLaunchSplash()
                     }
@@ -189,22 +259,45 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun playChimeTone(chimeType: String) {
         if (chimeType == "none") return
-        val tone = when (chimeType) {
-            "paytm_chime" -> ToneGenerator.TONE_PROP_PROMPT
-            "phonepe_tone" -> ToneGenerator.TONE_PROP_BEEP2
-            "gpay_bell" -> ToneGenerator.TONE_CDMA_PIP
-            "coin" -> ToneGenerator.TONE_PROP_BEEP2
-            "temple_bell" -> ToneGenerator.TONE_PROP_BEEP
-            else -> ToneGenerator.TONE_PROP_ACK
+        val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+        mainHandler.removeCallbacksAndMessages(null)
+
+        when (chimeType) {
+            "coin" -> {
+                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 95)
+                mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 130) }, 125)
+            }
+            "dingdong" -> {
+                tg.startTone(ToneGenerator.TONE_CDMA_CONFIRM, 170)
+                mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_PROP_PROMPT, 220) }, 200)
+            }
+            "paytm_chime" -> {
+                tg.startTone(ToneGenerator.TONE_CDMA_PIP, 90)
+                mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 95) }, 110)
+                mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 160) }, 220)
+            }
+            "phonepe_tone" -> {
+                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 80)
+                mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 110) }, 105)
+            }
+            "gpay_bell" -> {
+                tg.startTone(ToneGenerator.TONE_CDMA_SOFT_PIP, 140)
+                mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_CDMA_CONFIRM, 180) }, 170)
+            }
+            "temple_bell" -> {
+                tg.startTone(ToneGenerator.TONE_PROP_BEEP, 340)
+            }
+            else -> {
+                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 110)
+            }
         }
-        ToneGenerator(AudioManager.STREAM_MUSIC, 100).startTone(tone, 320)
     }
 
     private fun playTestAudio() {
         val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
         val langCode = prefs.getString("lang_mode", "te-IN") ?: "te-IN"
         val template = prefs.getString("template_mode", "app") ?: "app"
-        val chimeType = prefs.getString("chime_type", "dingdong") ?: "dingdong"
+        val chimeType = prefs.getString("chime_type", "coin") ?: "coin"
         val speed = prefs.getFloat("voice_speed", 1.0f)
         val pitch = prefs.getFloat("voice_pitch", 1.0f)
         val repeatCount = prefs.getInt("repeat_count", 1)
@@ -218,7 +311,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val speakTask = Runnable {
             tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "test")
             if (repeatCount == 2) {
-                Handler(Looper.getMainLooper()).postDelayed({
+                mainHandler.postDelayed({
                     tts?.speak(msg, TextToSpeech.QUEUE_ADD, null, "test_2")
                 }, 2600)
             }
@@ -226,7 +319,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
         if (chimeType != "none") {
             playChimeTone(chimeType)
-            Handler(Looper.getMainLooper()).postDelayed(speakTask, 350)
+            mainHandler.postDelayed(speakTask, 420)
         } else {
             speakTask.run()
         }
@@ -237,6 +330,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
@@ -307,13 +401,22 @@ fun AnimatedLaunchSplash() {
 @Composable
 fun SmartAlertMainContainer(
     splashFinished: Boolean,
+    darkTheme: Boolean,
+    onThemeChange: (Boolean) -> Unit,
     onPlayTest: () -> Unit,
     onPlayChimeOnly: (String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE) }
+    val palette = remember(darkTheme) { appPalette(darkTheme) }
+
     var selectedTab by remember { mutableIntStateOf(0) }
     var settingsSubPage by remember { mutableStateOf<String?>(null) }
+
+    // System back button on Settings sub-pages returns to Settings list instead of exiting app
+    BackHandler(enabled = selectedTab == 3 && settingsSubPage != null) {
+        settingsSubPage = null
+    }
 
     var isPermissionOk by remember { mutableStateOf(checkListenerPermission(context)) }
     var isBatteryOk by remember { mutableStateOf(checkBatteryUnrestricted(context)) }
@@ -356,13 +459,13 @@ fun SmartAlertMainContainer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f)),
+                    .background(Color.Black.copy(alpha = 0.6f)),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                    color = Color.White,
+                    color = palette.cardBg,
                     tonalElevation = 0.dp
                 ) {
                     Column(
@@ -376,7 +479,7 @@ fun SmartAlertMainContainer(
                                 .width(40.dp)
                                 .height(4.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFE2E8F0))
+                                .background(palette.borderColor)
                                 .align(Alignment.CenterHorizontally)
                         )
 
@@ -389,19 +492,19 @@ fun SmartAlertMainContainer(
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Required App Permissions", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
-                                Text("Grant both permissions below to continue", fontSize = 11.sp, color = Color.Gray)
+                                Text("Required App Permissions", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
+                                Text("Grant both permissions below to continue", fontSize = 11.sp, color = palette.textSecondary)
                             }
                             if (isPermissionOk && isBatteryOk) {
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFF1F5F9))
+                                        .background(palette.elevatedBg)
                                         .clickable { manualReviewSheet = false },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.Close, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -419,9 +522,9 @@ fun SmartAlertMainContainer(
                                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                                     }
                                 },
-                            color = if (isPermissionOk) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
+                            color = if (isPermissionOk) palette.pillBg else palette.elevatedBg,
                             shape = row1Shape,
-                            border = BorderStroke(1.5.dp, if (isPermissionOk) SapphireAvatar else Color(0xFFE2E8F0))
+                            border = BorderStroke(1.5.dp, if (isPermissionOk) SapphireAvatar else palette.borderColor)
                         ) {
                             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFE0E7FF)), contentAlignment = Alignment.Center) {
@@ -430,12 +533,13 @@ fun SmartAlertMainContainer(
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("1. Notification Listener Access", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
-                                    Text("Reads PhonePe, GPay, Paytm & Bank SMS alerts", fontSize = 10.sp, color = Color.Gray)
+                                    Text("1. Notification Listener Access", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                                    Text("Reads PhonePe, GPay, Paytm & Bank SMS alerts", fontSize = 10.sp, color = palette.textSecondary)
                                 }
                                 Surface(
                                     color = if (isPermissionOk) Color(0xFFE0E7FF) else SapphireAvatar,
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(10.dp),
+                                    tonalElevation = 0.dp
                                 ) {
                                     Text(
                                         if (isPermissionOk) "Allowed ✓" else "Allow",
@@ -468,9 +572,9 @@ fun SmartAlertMainContainer(
                                         }
                                     }
                                 },
-                            color = if (isBatteryOk) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
+                            color = if (isBatteryOk) palette.pillBg else palette.elevatedBg,
                             shape = row2Shape,
-                            border = BorderStroke(1.5.dp, if (isBatteryOk) SapphireAvatar else Color(0xFFE2E8F0))
+                            border = BorderStroke(1.5.dp, if (isBatteryOk) SapphireAvatar else palette.borderColor)
                         ) {
                             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFFEF3C7)), contentAlignment = Alignment.Center) {
@@ -479,12 +583,13 @@ fun SmartAlertMainContainer(
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("2. Unrestricted Background Battery", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
-                                    Text("Keeps voice alerts active when screen is locked", fontSize = 10.sp, color = Color.Gray)
+                                    Text("2. Unrestricted Background Battery", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                                    Text("Keeps voice alerts active when screen is locked", fontSize = 10.sp, color = palette.textSecondary)
                                 }
                                 Surface(
                                     color = if (isBatteryOk) Color(0xFFE0E7FF) else SapphireAvatar,
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(10.dp),
+                                    tonalElevation = 0.dp
                                 ) {
                                     Text(
                                         if (isBatteryOk) "Allowed ✓" else "Allow",
@@ -529,7 +634,7 @@ fun SmartAlertMainContainer(
                                 Text("✓", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
                             }
                             Spacer(Modifier.width(6.dp))
-                            Text("100% Secure • Made in India", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                            Text("100% Secure • Made in India", fontSize = 11.sp, color = palette.textSecondary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -537,10 +642,11 @@ fun SmartAlertMainContainer(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(SoftCanvasBg)) {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    Box(modifier = Modifier.fillMaxSize().background(palette.canvasBg)) {
+        Box(modifier = Modifier.fillMaxSize()) {
             when (selectedTab) {
                 0 -> HomeScreen(
+                    palette = palette,
                     isPermissionOk = isPermissionOk && isBatteryOk,
                     masterOn = masterOn,
                     allTxns = historyList,
@@ -552,11 +658,15 @@ fun SmartAlertMainContainer(
                     }
                 )
                 1 -> LedgerScreen(
+                    palette = palette,
                     allTxns = historyList,
                     initialFilter = sharedLedgerFilter
                 )
-                2 -> MyQrScreen(prefs = prefs)
+                2 -> MyQrScreen(palette = palette, prefs = prefs)
                 3 -> SettingsContainer(
+                    palette = palette,
+                    darkTheme = darkTheme,
+                    onThemeChange = onThemeChange,
                     prefs = prefs,
                     subPage = settingsSubPage,
                     onNavigateSubPage = { settingsSubPage = it },
@@ -574,66 +684,75 @@ fun SmartAlertMainContainer(
             }
         }
 
-        // Clean Flat Bottom Navbar (No floating gap or shadow box)
+        // Floating Pill Dock Navbar (No top gap or shadow box)
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(0.dp),
-            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = palette.navBg,
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, palette.borderColor)
         ) {
-            Column {
-                HorizontalDivider(color = Color(0xFFE2E8F0), thickness = 1.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val navItems = listOf(
-                        Triple("Home", Icons.Rounded.Home, 0),
-                        Triple("Ledger", Icons.Rounded.ReceiptLong, 1),
-                        Triple("My QR", Icons.Rounded.QrCode2, 2),
-                        Triple("Settings", Icons.Rounded.Tune, 3)
-                    )
-                    navItems.forEach { (label, icon, idx) ->
-                        val active = selectedTab == idx
-                        val pillShape = RoundedCornerShape(14.dp)
-                        if (active) {
-                            Surface(
-                                modifier = Modifier
-                                    .clip(pillShape)
-                                    .clickable {
-                                        selectedTab = idx
-                                        settingsSubPage = null
-                                    },
-                                color = Color(0xFFEEF2FF),
-                                shape = pillShape,
-                                tonalElevation = 0.dp
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val navItems = listOf(
+                    Triple("Home", Icons.Rounded.Home, 0),
+                    Triple("Ledger", Icons.Rounded.ReceiptLong, 1),
+                    Triple("My QR", Icons.Rounded.QrCode2, 2),
+                    Triple("Settings", Icons.Rounded.Tune, 3)
+                )
+                navItems.forEach { (label, icon, idx) ->
+                    val active = selectedTab == idx
+                    val pillShape = RoundedCornerShape(16.dp)
+                    if (active) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .clickable {
+                                    selectedTab = idx
+                                    settingsSubPage = null
+                                },
+                            color = palette.pillSelectedBg,
+                            shape = pillShape,
+                            tonalElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(icon, contentDescription = label, tint = SapphireAvatar, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(label, color = SapphireAvatar, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                Icon(
+                                    icon,
+                                    contentDescription = label,
+                                    tint = if (darkTheme) Color(0xFFC7D2FE) else SapphireAvatar,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    label,
+                                    color = if (darkTheme) Color.White else SapphireAvatar,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .clickable {
+                                    selectedTab = idx
+                                    settingsSubPage = null
                                 }
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .clip(pillShape)
-                                    .clickable {
-                                        selectedTab = idx
-                                        settingsSubPage = null
-                                    }
-                                    .padding(10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(icon, contentDescription = label, tint = Color(0xFF94A3B8), modifier = Modifier.size(21.dp))
-                            }
+                                .padding(10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(icon, contentDescription = label, tint = palette.textSecondary, modifier = Modifier.size(21.dp))
                         }
                     }
                 }
@@ -645,6 +764,7 @@ fun SmartAlertMainContainer(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    palette: AppUiPalette,
     isPermissionOk: Boolean,
     masterOn: Boolean,
     allTxns: List<TxnRecord>,
@@ -668,10 +788,11 @@ fun HomeScreen(
     if (showFilterSheet) {
         ModalBottomSheet(
             onDismissRequest = { showFilterSheet = false },
-            containerColor = Color.White,
+            containerColor = palette.cardBg,
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         ) {
             CleanFilterBottomSheet(
+                palette = palette,
                 title = "Select Summary Period",
                 options = DASHBOARD_FILTERS,
                 selectedId = amountFilterId,
@@ -686,7 +807,7 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 20.dp)
+        contentPadding = PaddingValues(bottom = 86.dp)
     ) {
         item {
             Box(modifier = Modifier.fillMaxWidth()) {
@@ -762,10 +883,10 @@ fun HomeScreen(
                             .padding(top = 32.dp)
                             .fillMaxWidth(),
                         shape = RoundedCornerShape(26.dp),
-                        color = Color.White,
+                        color = palette.cardBg,
                         tonalElevation = 0.dp,
-                        shadowElevation = 6.dp,
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        shadowElevation = 4.dp,
+                        border = BorderStroke(1.dp, palette.borderColor)
                     ) {
                         Column(
                             modifier = Modifier
@@ -776,7 +897,7 @@ fun HomeScreen(
                             val pillShape = RoundedCornerShape(10.dp)
                             Surface(
                                 modifier = Modifier.clip(pillShape).clickable { showFilterSheet = true },
-                                color = Color(0xFFEEF2FF),
+                                color = palette.pillBg,
                                 shape = pillShape,
                                 tonalElevation = 0.dp
                             ) {
@@ -786,13 +907,18 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         activeMeta.cardHeading,
-                                        color = SapphireAvatar,
+                                        color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 1.1.sp
                                     )
                                     Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = SapphireAvatar, modifier = Modifier.size(14.dp))
+                                    Icon(
+                                        Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
+                                        modifier = Modifier.size(14.dp)
+                                    )
                                 }
                             }
 
@@ -806,10 +932,10 @@ fun HomeScreen(
                                     withStyle(SpanStyle(color = Color(0xFF059669), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)) {
                                         append("₹ ")
                                     }
-                                    withStyle(SpanStyle(color = DeepRoyalIndigo, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)) {
+                                    withStyle(SpanStyle(color = palette.textPrimary, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)) {
                                         append(wholePart)
                                     }
-                                    withStyle(SpanStyle(color = Color(0xFF94A3B8), fontSize = 24.sp, fontWeight = FontWeight.Bold)) {
+                                    withStyle(SpanStyle(color = palette.textSecondary, fontSize = 24.sp, fontWeight = FontWeight.Bold)) {
                                         append(decimalPart)
                                     }
                                 }
@@ -821,7 +947,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFFF1F5F9))
+                                    .background(palette.elevatedBg)
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -839,7 +965,7 @@ fun HomeScreen(
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         "${filteredCardTxns.size} Payments ${activeMeta.suffix}",
-                                        color = Color(0xFF1E293B),
+                                        color = palette.textPrimary,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -855,7 +981,7 @@ fun HomeScreen(
                                                 .width(3.dp)
                                                 .height(barH)
                                                 .clip(RoundedCornerShape(2.dp))
-                                                .background(if (i % 2 == 0) SapphireAvatar.copy(alpha = 0.65f) else DeepRoyalIndigo)
+                                                .background(if (i % 2 == 0) SkyWaveAccent else SapphireAvatar)
                                         )
                                     }
                                 }
@@ -866,13 +992,13 @@ fun HomeScreen(
                     Surface(
                         modifier = Modifier.size(64.dp).align(Alignment.TopCenter),
                         shape = CircleShape,
-                        color = Color.White,
+                        color = palette.cardBg,
                         tonalElevation = 0.dp,
-                        shadowElevation = 6.dp,
-                        border = BorderStroke(1.5.dp, Color(0xFFE0E7FF))
+                        shadowElevation = 4.dp,
+                        border = BorderStroke(1.5.dp, palette.borderColor)
                     ) {
                         Box(
-                            modifier = Modifier.padding(6.dp).clip(CircleShape).background(Color(0xFFEEF2FF)),
+                            modifier = Modifier.padding(6.dp).clip(CircleShape).background(palette.pillBg),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
@@ -885,7 +1011,7 @@ fun HomeScreen(
                                             .width(3.5.dp)
                                             .height(h)
                                             .clip(RoundedCornerShape(2.dp))
-                                            .background(if (idx % 2 == 0) SapphireAvatar.copy(alpha = 0.6f) else SapphireAvatar)
+                                            .background(if (idx % 2 == 0) SkyWaveAccent else SapphireAvatar)
                                     )
                                 }
                             }
@@ -904,33 +1030,33 @@ fun HomeScreen(
                 Surface(
                     modifier = Modifier.weight(1f).clip(tileShape).clickable { onTestClick() },
                     shape = tileShape,
-                    color = Color.White,
+                    color = palette.cardBg,
                     tonalElevation = 0.dp,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFEEF2FF)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Campaign, contentDescription = null, tint = SapphireAvatar, modifier = Modifier.size(19.dp))
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text("Test Audio", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                        Text("Play ₹500 alert", fontSize = 11.sp, color = Color.Gray)
+                        Text("Test Audio", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
+                        Text("Play ₹500 alert", fontSize = 11.sp, color = palette.textSecondary)
                     }
                 }
 
                 Surface(
                     modifier = Modifier.weight(1f).clip(tileShape).clickable { onOpenPermissions() },
                     shape = tileShape,
-                    color = Color.White,
+                    color = palette.cardBg,
                     tonalElevation = 0.dp,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFECFDF5)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(19.dp))
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text("Permissions", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                        Text("Permissions", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
                         Text(
                             if (isPermissionOk) "All Granted ✓" else "Action needed",
                             fontSize = 11.sp,
@@ -947,12 +1073,12 @@ fun HomeScreen(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Recent Payments", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A), modifier = Modifier.weight(1f))
+                Text("Recent Payments", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.weight(1f))
                 Text(
                     "See All",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = SapphireAvatar,
+                    color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { onViewAll(amountFilterId) }
@@ -965,31 +1091,31 @@ fun HomeScreen(
             item {
                 Surface(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp).fillMaxWidth(),
-                    color = Color.White,
+                    color = palette.cardBg,
                     tonalElevation = 0.dp,
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
                     Column(
                         modifier = Modifier.padding(26.dp).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(Icons.Rounded.History, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(36.dp))
+                        Icon(Icons.Rounded.History, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(36.dp))
                         Spacer(Modifier.height(6.dp))
-                        Text("No alert notifications detected yet", color = Color.Gray, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("No alert notifications detected yet", color = palette.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
         } else {
             items(allTxns.take(5)) { txn ->
-                TxnItemCard(txn)
+                TxnItemCard(txn, palette)
             }
         }
     }
 }
 
 @Composable
-fun TxnItemCard(txn: TxnRecord) {
+fun TxnItemCard(txn: TxnRecord, palette: AppUiPalette) {
     val accentColor = when {
         txn.source.contains("PhonePe", true) -> Color(0xFF5F259F)
         txn.source.contains("Google", true) -> Color(0xFF1A73E8)
@@ -999,24 +1125,24 @@ fun TxnItemCard(txn: TxnRecord) {
     Surface(
         modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp).fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = palette.cardBg,
         tonalElevation = 0.dp,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        border = BorderStroke(1.dp, palette.borderColor)
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(accentColor.copy(alpha = 0.1f)),
+                    .background(accentColor.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(txn.source.take(1).uppercase(), color = accentColor, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(txn.source, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                Text(txn.timeText, fontSize = 11.sp, color = Color.Gray)
+                Text(txn.source, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
+                Text(txn.timeText, fontSize = 11.sp, color = palette.textSecondary)
             }
             Text("+ ₹${String.format(Locale.US, "%.2f", txn.amount)}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color(0xFF059669))
         }
@@ -1025,6 +1151,7 @@ fun TxnItemCard(txn: TxnRecord) {
 
 @Composable
 fun CleanFilterBottomSheet(
+    palette: AppUiPalette,
     title: String,
     options: List<DateFilterMeta>,
     selectedId: String,
@@ -1037,12 +1164,12 @@ fun CleanFilterBottomSheet(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(32.dp))
-            Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF0F172A), modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = palette.textPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             Box(
                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onClose() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Close, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
             }
         }
 
@@ -1051,24 +1178,25 @@ fun CleanFilterBottomSheet(
             val rowShape = RoundedCornerShape(16.dp)
             Surface(
                 modifier = Modifier.fillMaxWidth().clip(rowShape).clickable { onSelect(f.id) },
-                color = if (sel) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
+                color = if (sel) palette.pillSelectedBg else palette.elevatedBg,
                 shape = rowShape,
-                border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else Color(0xFFE2E8F0))
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else palette.borderColor)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(f.label, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                        Text(f.sub, fontSize = 11.sp, color = Color.Gray)
+                        Text(f.label, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
+                        Text(f.sub, fontSize = 11.sp, color = palette.textSecondary)
                     }
                     if (sel) {
                         Box(Modifier.size(24.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
                             Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                         }
                     } else {
-                        Text("›", color = Color(0xFFCBD5E1), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("›", color = palette.textSecondary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 }
             }
@@ -1083,14 +1211,14 @@ fun CleanFilterBottomSheet(
                 Text("✓", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
             }
             Spacer(Modifier.width(6.dp))
-            Text("100% Secure • Made in India", fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+            Text("100% Secure • Made in India", fontSize = 11.sp, color = palette.textSecondary, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
+fun LedgerScreen(palette: AppUiPalette, allTxns: List<TxnRecord>, initialFilter: String) {
     var activeFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     var showFilterSheet by remember { mutableStateOf(false) }
     var showRangeBottomSheet by remember { mutableStateOf(false) }
@@ -1112,10 +1240,11 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
     if (showFilterSheet) {
         ModalBottomSheet(
             onDismissRequest = { showFilterSheet = false },
-            containerColor = Color.White,
+            containerColor = palette.cardBg,
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         ) {
             CleanFilterBottomSheet(
+                palette = palette,
                 title = "Filter Ledger History",
                 options = LEDGER_FILTERS,
                 selectedId = activeFilter,
@@ -1131,10 +1260,11 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
     if (showRangeBottomSheet) {
         ModalBottomSheet(
             onDismissRequest = { showRangeBottomSheet = false },
-            containerColor = Color.White,
+            containerColor = palette.cardBg,
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         ) {
             CustomCalendarRangeSheet(
+                palette = palette,
                 initialStartMs = startRangeMs,
                 initialEndMs = endRangeMs,
                 onApply = { sMs, eMs ->
@@ -1150,11 +1280,11 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().background(palette.cardBg).padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Ledger History", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                Text("Ledger History", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                 Text(
                     "${filteredTxns.size} payments • ₹${String.format(Locale.US, "%,.2f", filteredSum)}",
                     fontSize = 12.sp,
@@ -1166,28 +1296,29 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
             val btnShape = RoundedCornerShape(12.dp)
             Surface(
                 modifier = Modifier.clip(btnShape).clickable { showFilterSheet = true },
-                color = Color(0xFFEEF2FF),
+                color = palette.pillBg,
                 shape = btnShape,
-                border = BorderStroke(1.dp, Color(0xFFE0E7FF))
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.dp, palette.borderColor)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(activeLabel, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
+                    Text(activeLabel, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar)
                     Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = SapphireAvatar, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar, modifier = Modifier.size(16.dp))
                 }
             }
         }
 
         if (filteredTxns.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No transactions found for $activeLabel", color = Color.Gray, fontSize = 13.sp)
+                Text("No transactions found for $activeLabel", color = palette.textSecondary, fontSize = 13.sp)
             }
         } else {
-            LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                items(filteredTxns) { TxnItemCard(it) }
+            LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 86.dp)) {
+                items(filteredTxns) { TxnItemCard(it, palette) }
             }
         }
     }
@@ -1195,7 +1326,7 @@ fun LedgerScreen(allTxns: List<TxnRecord>, initialFilter: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyQrScreen(prefs: android.content.SharedPreferences) {
+fun MyQrScreen(palette: AppUiPalette, prefs: android.content.SharedPreferences) {
     val context = LocalContext.current
     var shopName by remember { mutableStateOf(prefs.getString("merchant_name", "Sri Balaji General Store") ?: "Sri Balaji General Store") }
     var upiId by remember { mutableStateOf(prefs.getString("merchant_upi", "balajistore@ybl") ?: "balajistore@ybl") }
@@ -1206,14 +1337,14 @@ fun MyQrScreen(prefs: android.content.SharedPreferences) {
         var tempUpi by remember { mutableStateOf(upiId) }
         ModalBottomSheet(
             onDismissRequest = { showEditSheet = false },
-            containerColor = Color.White,
+            containerColor = palette.cardBg,
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Edit Merchant QR Details", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
+                Text("Edit Merchant QR Details", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
                 OutlinedTextField(
                     value = tempShop,
                     onValueChange = { tempShop = it },
@@ -1244,130 +1375,150 @@ fun MyQrScreen(prefs: android.content.SharedPreferences) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Merchant Payment QR", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
-                Text("Show QR to receive instant voice alerts", fontSize = 11.sp, color = Color.Gray)
-            }
-            val editShape = RoundedCornerShape(12.dp)
-            Surface(
-                modifier = Modifier.clip(editShape).clickable { showEditSheet = true },
-                color = Color(0xFFEEF2FF),
-                shape = editShape,
-                border = BorderStroke(1.dp, Color(0xFFE0E7FF))
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 86.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().background(palette.cardBg).padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Edit QR", color = SapphireAvatar, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Merchant Payment QR", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                    Text("Show QR to receive instant voice alerts", fontSize = 11.sp, color = palette.textSecondary)
+                }
+                val editShape = RoundedCornerShape(12.dp)
+                Surface(
+                    modifier = Modifier.clip(editShape).clickable { showEditSheet = true },
+                    color = palette.pillBg,
+                    shape = editShape,
+                    tonalElevation = 0.dp,
+                    border = BorderStroke(1.dp, palette.borderColor)
+                ) {
+                    Text(
+                        "Edit QR",
+                        color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
             }
         }
 
-        Column(
-            modifier = Modifier.fillMaxSize().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = Color.White,
-                tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    color = palette.cardBg,
+                    tonalElevation = 0.dp,
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
-                    Surface(color = Color(0xFFEEF2FF), shape = RoundedCornerShape(50)) {
-                        Text("ALL UPI APPS ACCEPTED", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
-                    }
-
-                    Text(shopName, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF0F172A))
-                    Text(upiId, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.Gray)
-
-                    Box(
-                        modifier = Modifier
-                            .size(210.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Color.White)
-                            .border(2.dp, Color(0xFFE0E7FF), RoundedCornerShape(24.dp))
-                            .padding(16.dp),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val u = size.width / 10f
-                            val dark = DeepRoyalIndigo
-                            drawRect(dark, Offset(0f, 0f), Size(u * 2.8f, u * 2.8f), style = Stroke(u * 0.45f))
-                            drawRect(dark, Offset(u * 0.75f, u * 0.75f), Size(u * 1.3f, u * 1.3f))
-
-                            drawRect(dark, Offset(u * 7.2f, 0f), Size(u * 2.8f, u * 2.8f), style = Stroke(u * 0.45f))
-                            drawRect(dark, Offset(u * 7.95f, u * 0.75f), Size(u * 1.3f, u * 1.3f))
-
-                            drawRect(dark, Offset(0f, u * 7.2f), Size(u * 2.8f, u * 2.8f), style = Stroke(u * 0.45f))
-                            drawRect(dark, Offset(u * 0.75f, u * 7.95f), Size(u * 1.3f, u * 1.3f))
-
-                            val dots = listOf(
-                                4 to 0, 5 to 1, 4 to 2, 6 to 2, 0 to 4, 2 to 4, 7 to 4, 9 to 4,
-                                1 to 5, 8 to 5, 4 to 7, 6 to 7, 5 to 8, 7 to 8, 9 to 8, 4 to 9, 8 to 9
+                        Surface(color = palette.pillBg, shape = RoundedCornerShape(50), tonalElevation = 0.dp) {
+                            Text(
+                                "ALL UPI APPS ACCEPTED",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                             )
-                            dots.forEach { (gx, gy) ->
-                                drawRect(dark, Offset(gx * u, gy * u), Size(u * 0.75f, u * 0.75f))
+                        }
+
+                        Text(shopName, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = palette.textPrimary)
+                        Text(upiId, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = palette.textSecondary)
+
+                        Box(
+                            modifier = Modifier
+                                .size(210.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(Color.White)
+                                .border(2.dp, Color(0xFFE0E7FF), RoundedCornerShape(24.dp))
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val u = size.width / 10f
+                                val dark = DeepRoyalIndigo
+                                drawRect(dark, Offset(0f, 0f), Size(u * 2.8f, u * 2.8f), style = Stroke(u * 0.45f))
+                                drawRect(dark, Offset(u * 0.75f, u * 0.75f), Size(u * 1.3f, u * 1.3f))
+
+                                drawRect(dark, Offset(u * 7.2f, 0f), Size(u * 2.8f, u * 2.8f), style = Stroke(u * 0.45f))
+                                drawRect(dark, Offset(u * 7.95f, u * 0.75f), Size(u * 1.3f, u * 1.3f))
+
+                                drawRect(dark, Offset(0f, u * 7.2f), Size(u * 2.8f, u * 2.8f), style = Stroke(u * 0.45f))
+                                drawRect(dark, Offset(u * 0.75f, u * 7.95f), Size(u * 1.3f, u * 1.3f))
+
+                                val dots = listOf(
+                                    4 to 0, 5 to 1, 4 to 2, 6 to 2, 0 to 4, 2 to 4, 7 to 4, 9 to 4,
+                                    1 to 5, 8 to 5, 4 to 7, 6 to 7, 5 to 8, 7 to 8, 9 to 8, 4 to 9, 8 to 9
+                                )
+                                dots.forEach { (gx, gy) ->
+                                    drawRect(dark, Offset(gx * u, gy * u), Size(u * 0.75f, u * 0.75f))
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFEEF2FF)).border(2.dp, Color.White, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("₹", color = SapphireAvatar, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                             }
                         }
 
-                        Box(
-                            modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFEEF2FF)).border(2.dp, Color.White, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("₹", color = SapphireAvatar, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("PhonePe", "GPay", "Paytm", "BHIM").forEach { app ->
-                            Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(8.dp)) {
-                                Text(app, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF334155), modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("PhonePe", "GPay", "Paytm", "BHIM").forEach { app ->
+                                Surface(color = palette.elevatedBg, shape = RoundedCornerShape(8.dp), tonalElevation = 0.dp) {
+                                    Text(app, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
-                        Toast.makeText(context, "Copied: $upiId", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.5.dp, SapphireAvatar)
-                ) { Text("Copy UPI ID", fontWeight = FontWeight.ExtraBold, color = SapphireAvatar, fontSize = 12.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
+                            Toast.makeText(context, "Copied: $upiId", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, SapphireAvatar)
+                    ) { Text("Copy UPI ID", fontWeight = FontWeight.ExtraBold, color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar, fontSize = 12.sp) }
 
-                Button(
-                    onClick = {
-                        val share = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, "Pay $shopName via UPI: $upiId")
-                        }
-                        context.startActivity(Intent.createChooser(share, "Share QR Details"))
-                    },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
-                    shape = RoundedCornerShape(16.dp)
-                ) { Text("Share QR", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
+                    Button(
+                        onClick = {
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "Pay $shopName via UPI: $upiId")
+                            }
+                            context.startActivity(Intent.createChooser(share, "Share QR Details"))
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = SapphireAvatar),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("Share QR", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
+                }
             }
         }
     }
 }
 
 @Composable
-fun AlignedSubPageTopBar(title: String, subtitle: String, onBack: () -> Unit, trailingAction: (@Composable () -> Unit)? = null) {
+fun AlignedSubPageTopBar(palette: AppUiPalette, title: String, subtitle: String, onBack: () -> Unit, trailingAction: (@Composable () -> Unit)? = null) {
     Surface(
-        color = Color.White,
+        color = palette.cardBg,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
@@ -1383,14 +1534,14 @@ fun AlignedSubPageTopBar(title: String, subtitle: String, onBack: () -> Unit, tr
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFEEF2FF))
+                        .background(palette.pillBg)
                         .clickable { onBack() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = SapphireAvatar,
+                        tint = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1401,21 +1552,24 @@ fun AlignedSubPageTopBar(title: String, subtitle: String, onBack: () -> Unit, tr
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF0F172A), lineHeight = 20.sp)
-                    Text(subtitle, fontSize = 11.sp, color = Color.Gray, lineHeight = 14.sp)
+                    Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = palette.textPrimary, lineHeight = 20.sp)
+                    Text(subtitle, fontSize = 11.sp, color = palette.textSecondary, lineHeight = 14.sp)
                 }
 
                 if (trailingAction != null) {
                     trailingAction()
                 }
             }
-            HorizontalDivider(color = Color(0xFFE2E8F0), thickness = 1.dp)
+            HorizontalDivider(color = palette.borderColor, thickness = 1.dp)
         }
     }
 }
 
 @Composable
 fun SettingsContainer(
+    palette: AppUiPalette,
+    darkTheme: Boolean,
+    onThemeChange: (Boolean) -> Unit,
     prefs: android.content.SharedPreferences,
     subPage: String?,
     onNavigateSubPage: (String?) -> Unit,
@@ -1428,10 +1582,13 @@ fun SettingsContainer(
     onTestVoice: () -> Unit
 ) {
     when (subPage) {
-        "sources" -> SourcesSubPage(prefs = prefs, onBack = { onNavigateSubPage(null) })
-        "voice" -> VoiceStudioSubPage(prefs = prefs, onBack = { onNavigateSubPage(null) }, onTestVoice = onTestVoice)
-        "team" -> TeamAlertsSubPage(prefs = prefs, onBack = { onNavigateSubPage(null) })
+        "sources" -> SourcesSubPage(palette = palette, prefs = prefs, onBack = { onNavigateSubPage(null) })
+        "voice" -> VoiceStudioSubPage(palette = palette, prefs = prefs, onBack = { onNavigateSubPage(null) }, onTestVoice = onTestVoice)
+        "team" -> TeamAlertsSubPage(palette = palette, prefs = prefs, onBack = { onNavigateSubPage(null) })
         else -> SettingsListHome(
+            palette = palette,
+            darkTheme = darkTheme,
+            onThemeChange = onThemeChange,
             prefs = prefs,
             masterOn = masterOn,
             isPermissionOk = isPermissionOk,
@@ -1471,7 +1628,7 @@ fun AppIconBadge(drawable: Drawable?, fallbackLetter: String) {
 }
 
 @Composable
-fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit) {
+fun SourcesSubPage(palette: AppUiPalette, prefs: android.content.SharedPreferences, onBack: () -> Unit) {
     val context = LocalContext.current
     var installedApps by remember { mutableStateOf(PaymentSources.getInstalledSources(context)) }
     val enabledMap = remember {
@@ -1483,6 +1640,7 @@ fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit)
 
     Column(Modifier.fillMaxSize()) {
         AlignedSubPageTopBar(
+            palette = palette,
             title = "Payment Apps & Sources",
             subtitle = "${installedApps.count { enabledMap[it.source.packageName] == true }} of ${installedApps.size} apps active",
             onBack = onBack,
@@ -1493,14 +1651,14 @@ fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit)
                         installedApps = PaymentSources.getInstalledSources(context)
                         installedApps.forEach { enabledMap[it.source.packageName] = prefs.getBoolean("src_${it.source.packageName}", true) }
                     },
-                    color = Color(0xFFEEF2FF),
+                    color = palette.pillBg,
                     shape = rescanShape,
                     tonalElevation = 0.dp
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = SapphireAvatar, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Rescan", color = SapphireAvatar, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Rescan", color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -1508,20 +1666,20 @@ fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 86.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFFEEF2FF),
+                    color = palette.pillBg,
                     tonalElevation = 0.dp,
-                    border = BorderStroke(1.dp, Color(0xFFE0E7FF))
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Select All Payment Apps", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = DeepRoyalIndigo)
-                            Text("Enable or disable voice alerts for all apps", fontSize = 11.sp, color = Color.Gray)
+                            Text("Select All Payment Apps", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                            Text("Enable or disable voice alerts for all apps", fontSize = 11.sp, color = palette.textSecondary)
                         }
                         Switch(
                             checked = allSelected,
@@ -1544,16 +1702,16 @@ fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit)
                 val isChecked = enabledMap[pkg] ?: true
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color.White,
+                    color = palette.cardBg,
                     tonalElevation = 0.dp,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         AppIconBadge(drawable = item.appIcon, fallbackLetter = item.resolvedName.take(1))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(item.resolvedName, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                            Text("${item.source.category} • $pkg", fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.resolvedName, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
+                            Text("${item.source.category} • $pkg", fontSize = 10.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Switch(
                             checked = isChecked,
@@ -1572,7 +1730,7 @@ fun SourcesSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit, onTestVoice: () -> Unit) {
+fun VoiceStudioSubPage(palette: AppUiPalette, prefs: android.content.SharedPreferences, onBack: () -> Unit, onTestVoice: () -> Unit) {
     var langMode by remember { mutableStateOf(prefs.getString("lang_mode", "te-IN") ?: "te-IN") }
     var showLangSheet by remember { mutableStateOf(false) }
     var templateMode by remember { mutableStateOf(prefs.getString("template_mode", "app") ?: "app") }
@@ -1587,18 +1745,18 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
     if (showLangSheet) {
         ModalBottomSheet(
             onDismissRequest = { showLangSheet = false },
-            containerColor = Color.White,
+            containerColor = palette.cardBg,
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(32.dp))
-                    Text("Select Your Language", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF0F172A), modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    Text("Select Your Language", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = palette.textPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                     Box(
                         modifier = Modifier.size(32.dp).clip(CircleShape).clickable { showLangSheet = false },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Close, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -1612,9 +1770,10 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
                                 prefs.edit().putString("lang_mode", lang.code).apply()
                                 showLangSheet = false
                             },
-                            color = if (sel) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
+                            color = if (sel) palette.pillSelectedBg else palette.elevatedBg,
                             shape = rowShape,
-                            border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else Color(0xFFE2E8F0))
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else palette.borderColor)
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFE0E7FF)), contentAlignment = Alignment.Center) {
@@ -1622,8 +1781,8 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(lang.nativeName, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                                    Text(lang.englishName, fontSize = 11.sp, color = Color.Gray)
+                                    Text(lang.nativeName, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
+                                    Text(lang.englishName, fontSize = 11.sp, color = palette.textSecondary)
                                 }
                                 if (sel) {
                                     Box(Modifier.size(24.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
@@ -1641,6 +1800,7 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
 
     Column(Modifier.fillMaxSize()) {
         AlignedSubPageTopBar(
+            palette = palette,
             title = "Voice & Language Studio",
             subtitle = "Select language, phrase style, speed & pitch",
             onBack = onBack
@@ -1649,18 +1809,19 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = Color.White,
+                color = palette.cardBg,
                 tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                border = BorderStroke(1.dp, palette.borderColor)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Announcement Language", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                    Text("Announcement Language", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                     val langCardShape = RoundedCornerShape(16.dp)
                     Surface(
                         modifier = Modifier.fillMaxWidth().clip(langCardShape).clickable { showLangSheet = true },
-                        color = Color(0xFFF8FAFC),
+                        color = palette.elevatedBg,
                         shape = langCardShape,
-                        border = BorderStroke(1.5.dp, Color(0xFFE2E8F0))
+                        tonalElevation = 0.dp,
+                        border = BorderStroke(1.5.dp, palette.borderColor)
                     ) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFE0E7FF)), contentAlignment = Alignment.Center) {
@@ -1668,16 +1829,16 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(activeLangObj.nativeName, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
-                                Text("${activeLangObj.englishName} • Tap to change", fontSize = 10.sp, color = Color.Gray)
+                                Text(activeLangObj.nativeName, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                                Text("${activeLangObj.englishName} • Tap to change", fontSize = 10.sp, color = palette.textSecondary)
                             }
-                            Surface(color = Color(0xFFEEF2FF), shape = RoundedCornerShape(8.dp)) {
-                                Text("Change", color = SapphireAvatar, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            Surface(color = palette.pillBg, shape = RoundedCornerShape(8.dp), tonalElevation = 0.dp) {
+                                Text("Change", color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                             }
                         }
                     }
 
-                    Text("Speech Phrase Format", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                    Text("Speech Phrase Format", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf("short" to "Amount Only", "app" to "With App Name").forEach { (id, label) ->
                             val active = templateMode == id
@@ -1687,36 +1848,38 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
                                     templateMode = id
                                     prefs.edit().putString("template_mode", id).apply()
                                 },
-                                color = if (active) Color(0xFFEEF2FF) else Color.White,
+                                color = if (active) palette.pillSelectedBg else palette.elevatedBg,
                                 shape = chipShape,
-                                border = BorderStroke(1.5.dp, if (active) SapphireAvatar else Color(0xFFE2E8F0))
+                                tonalElevation = 0.dp,
+                                border = BorderStroke(1.5.dp, if (active) SapphireAvatar else palette.borderColor)
                             ) {
                                 Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) SapphireAvatar else Color.Gray)
+                                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) palette.pillSelectedText else palette.textSecondary)
                                 }
                             }
                         }
                     }
 
                     Surface(
-                        color = Color(0xFFF1F5F9),
+                        color = palette.elevatedBg,
                         shape = RoundedCornerShape(14.dp),
+                        tonalElevation = 0.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(Modifier.padding(12.dp)) {
-                            Text("LIVE SPEECH PREVIEW (${activeLangObj.englishName.uppercase()})", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                            Text("LIVE SPEECH PREVIEW (${activeLangObj.englishName.uppercase()})", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
                             Spacer(Modifier.height(4.dp))
-                            Text("\"$previewSentence\"", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                            Text("\"$previewSentence\"", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                         }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
-                            Text("Speed: ${String.format(Locale.US, "%.1fx", speed)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                            Text("Speed: ${String.format(Locale.US, "%.1fx", speed)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                             Slider(value = speed, onValueChange = { speed = it; prefs.edit().putFloat("voice_speed", it).apply() }, valueRange = 0.7f..1.4f)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text("Pitch: ${String.format(Locale.US, "%.1f", pitch)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                            Text("Pitch: ${String.format(Locale.US, "%.1f", pitch)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                             Slider(value = pitch, onValueChange = { pitch = it; prefs.edit().putFloat("voice_pitch", it).apply() }, valueRange = 0.8f..1.3f)
                         }
                     }
@@ -1738,7 +1901,7 @@ fun VoiceStudioSubPage(prefs: android.content.SharedPreferences, onBack: () -> U
 }
 
 @Composable
-fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Unit) {
+fun TeamAlertsSubPage(palette: AppUiPalette, prefs: android.content.SharedPreferences, onBack: () -> Unit) {
     val members = remember {
         mutableStateListOf<TeamMember>().apply {
             val saved = prefs.getString("team_members_raw", "Suresh (Counter 1)|+91 98480 12345|1") ?: ""
@@ -1758,6 +1921,7 @@ fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Un
 
     Column(Modifier.fillMaxSize()) {
         AlignedSubPageTopBar(
+            palette = palette,
             title = "Team & Staff Voice Alerts",
             subtitle = "Let cashiers hear payment alerts when you're away",
             onBack = onBack
@@ -1765,22 +1929,23 @@ fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Un
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 86.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Surface(
-                    color = Color(0xFFEEF2FF),
+                    color = palette.pillBg,
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE0E7FF))
+                    tonalElevation = 0.dp,
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("How Team Alerts Work", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = DeepRoyalIndigo)
+                        Text("How Team Alerts Work", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "Add your shop cashier or partner's number so incoming UPI payment alerts also speak on their phone without sharing your bank login.",
                             fontSize = 11.sp,
-                            color = Color(0xFF334155)
+                            color = palette.textSecondary
                         )
                     }
                 }
@@ -1789,9 +1954,9 @@ fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Un
             itemsIndexed(members) { idx, m ->
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color.White,
+                    color = palette.cardBg,
                     tonalElevation = 0.dp,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFE0E7FF)), contentAlignment = Alignment.Center) {
@@ -1799,8 +1964,8 @@ fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Un
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(m.name, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
-                            Text("${m.phone} • Staff Voice Alerts", fontSize = 11.sp, color = Color.Gray)
+                            Text(m.name, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                            Text("${m.phone} • Staff Voice Alerts", fontSize = 11.sp, color = palette.textSecondary)
                         }
                         Switch(
                             checked = m.active,
@@ -1817,12 +1982,12 @@ fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Un
             item {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
+                    color = palette.cardBg,
                     tonalElevation = 0.dp,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    border = BorderStroke(1.dp, palette.borderColor)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Add New Staff / Partner", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
+                        Text("Add New Staff / Partner", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
                         OutlinedTextField(
                             value = newName,
                             onValueChange = { newName = it },
@@ -1860,6 +2025,9 @@ fun TeamAlertsSubPage(prefs: android.content.SharedPreferences, onBack: () -> Un
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsListHome(
+    palette: AppUiPalette,
+    darkTheme: Boolean,
+    onThemeChange: (Boolean) -> Unit,
     prefs: android.content.SharedPreferences,
     masterOn: Boolean,
     isPermissionOk: Boolean,
@@ -1871,7 +2039,7 @@ fun SettingsListHome(
 ) {
     val context = LocalContext.current
     var forceMaxVol by remember { mutableStateOf(prefs.getBoolean("force_max_vol", true)) }
-    var chimeType by remember { mutableStateOf(prefs.getString("chime_type", "dingdong") ?: "dingdong") }
+    var chimeType by remember { mutableStateOf(prefs.getString("chime_type", "coin") ?: "coin") }
     var perAppSounds by remember { mutableStateOf(prefs.getBoolean("per_app_sounds", true)) }
     var minAmount by remember { mutableIntStateOf(prefs.getInt("min_alert_amount", 0)) }
     var repeatCount by remember { mutableIntStateOf(prefs.getInt("repeat_count", 1)) }
@@ -1894,10 +2062,11 @@ fun SettingsListHome(
     if (showTimeBottomSheet) {
         ModalBottomSheet(
             onDismissRequest = { showTimeBottomSheet = false },
-            containerColor = Color.White,
+            containerColor = palette.cardBg,
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         ) {
             CustomShiftTimeSheet(
+                palette = palette,
                 initialHour = customHour12,
                 initialMin = customMinute,
                 initialAmpm = customAmpm,
@@ -1922,24 +2091,70 @@ fun SettingsListHome(
     if (activeBottomSheet != null) {
         ModalBottomSheet(
             onDismissRequest = { activeBottomSheet = null },
-            containerColor = Color.White,
+            containerColor = palette.cardBg,
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         ) {
             when (activeBottomSheet) {
+                "theme" -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("App Theme", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
+                    listOf(
+                        false to ("Light Theme" to "Clean light canvas with Royal Indigo accents"),
+                        true to ("Dark Theme" to "Low-glare dark mode for night & counter use")
+                    ).forEach { (isDarkOpt, pair) ->
+                        val sel = darkTheme == isDarkOpt
+                        val optShape = RoundedCornerShape(16.dp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().clip(optShape).clickable {
+                                onThemeChange(isDarkOpt)
+                            },
+                            color = if (sel) palette.pillSelectedBg else palette.elevatedBg,
+                            shape = optShape,
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else palette.borderColor)
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(38.dp).clip(CircleShape).background(if (isDarkOpt) Color(0xFF1E1B4B) else Color(0xFFEEF2FF)), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        if (isDarkOpt) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                                        contentDescription = null,
+                                        tint = if (isDarkOpt) GoldWaveAccent else SapphireAvatar,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(pair.first, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
+                                    Text(pair.second, fontSize = 11.sp, color = palette.textSecondary)
+                                }
+                                if (sel) {
+                                    Box(Modifier.size(24.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
+                                        Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
                 "chimes" -> Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Alert Chime & App Sounds", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
+                    Text("Alert Chime & App Sounds", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
                     Surface(
-                        color = Color(0xFFEEF2FF),
+                        color = palette.pillBg,
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE0E7FF))
+                        tonalElevation = 0.dp,
+                        border = BorderStroke(1.dp, palette.borderColor)
                     ) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Different Sound Per App", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = DeepRoyalIndigo)
-                                Text("PhonePe, GPay & Paytm play distinct tones", fontSize = 10.sp, color = Color.Gray)
+                                Text("Different Sound Per App", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                                Text("PhonePe, GPay & Paytm play distinct tones", fontSize = 10.sp, color = palette.textSecondary)
                             }
                             Switch(
                                 checked = perAppSounds,
@@ -1958,14 +2173,15 @@ fun SettingsListHome(
                                 prefs.edit().putString("chime_type", c.id).apply()
                                 onPlayChimeOnly(c.id)
                             },
-                            color = if (sel) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
+                            color = if (sel) palette.pillSelectedBg else palette.elevatedBg,
                             shape = optShape,
-                            border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else Color(0xFFE2E8F0))
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else palette.borderColor)
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(c.name, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
-                                    Text(c.desc, fontSize = 10.sp, color = Color.Gray)
+                                    Text(c.name, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                                    Text(c.desc, fontSize = 10.sp, color = palette.textSecondary)
                                 }
                                 if (sel) {
                                     Box(Modifier.size(22.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
@@ -1982,9 +2198,9 @@ fun SettingsListHome(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Smart Filtering & Rules", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
+                    Text("Smart Filtering & Rules", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Minimum Amount to Announce", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                        Text("Minimum Amount to Announce", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.weight(1f))
                         Text(if (minAmount == 0) "All Payments" else "₹$minAmount+ Only", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1996,11 +2212,12 @@ fun SettingsListHome(
                                     minAmount = amt
                                     prefs.edit().putInt("min_alert_amount", amt).apply()
                                 },
-                                color = if (sel) SapphireAvatar else Color(0xFFF1F5F9),
-                                shape = amtShape
+                                color = if (sel) SapphireAvatar else palette.elevatedBg,
+                                shape = amtShape,
+                                tonalElevation = 0.dp
                             ) {
                                 Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                    Text(if (amt == 0) "All" else "₹$amt+", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) Color.White else Color(0xFF475569))
+                                    Text(if (amt == 0) "All" else "₹$amt+", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) Color.White else palette.textSecondary)
                                 }
                             }
                         }
@@ -2008,8 +2225,8 @@ fun SettingsListHome(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Repeat Announcement", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                            Text("Speak payment twice in noisy shops", fontSize = 11.sp, color = Color.Gray)
+                            Text("Repeat Announcement", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                            Text("Speak payment twice in noisy shops", fontSize = 11.sp, color = palette.textSecondary)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(1, 2).forEach { c ->
@@ -2017,10 +2234,11 @@ fun SettingsListHome(
                                 val repShape = RoundedCornerShape(10.dp)
                                 Surface(
                                     modifier = Modifier.clip(repShape).clickable { repeatCount = c; prefs.edit().putInt("repeat_count", c).apply() },
-                                    color = if (sel) SapphireAvatar else Color(0xFFF1F5F9),
-                                    shape = repShape
+                                    color = if (sel) SapphireAvatar else palette.elevatedBg,
+                                    shape = repShape,
+                                    tonalElevation = 0.dp
                                 ) {
-                                    Text("${c}x", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) Color.White else Color.Gray, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                                    Text("${c}x", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (sel) Color.White else palette.textSecondary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
                                 }
                             }
                         }
@@ -2028,8 +2246,8 @@ fun SettingsListHome(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Verified Bank SMS Filter", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                            Text("Only 6-character sender IDs (e.g. VM-HDFCBK)", fontSize = 11.sp, color = Color.Gray)
+                            Text("Verified Bank SMS Filter", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                            Text("Only 6-character sender IDs (e.g. VM-HDFCBK)", fontSize = 11.sp, color = palette.textSecondary)
                         }
                         Switch(
                             checked = verifiedSmsOnly,
@@ -2044,10 +2262,10 @@ fun SettingsListHome(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Daily Counter Reset", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
+                    Text("Daily Counter Reset", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Auto-Reset Daily Total", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Text("Auto-Reset Daily Total", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
                             Text("Schedule: $resetSummary", fontSize = 11.sp, color = SapphireAvatar, fontWeight = FontWeight.Bold)
                         }
                         Switch(
@@ -2064,11 +2282,12 @@ fun SettingsListHome(
                                     autoResetMode = "default"
                                     prefs.edit().putString("auto_reset_mode", "default").apply()
                                 },
-                                color = if (autoResetMode == "default") SapphireAvatar else Color(0xFFF1F5F9),
-                                shape = optShape
+                                color = if (autoResetMode == "default") SapphireAvatar else palette.elevatedBg,
+                                shape = optShape,
+                                tonalElevation = 0.dp
                             ) {
                                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                                    Text("Default (12:00 AM)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (autoResetMode == "default") Color.White else Color(0xFF475569))
+                                    Text("Default (12:00 AM)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (autoResetMode == "default") Color.White else palette.textSecondary)
                                 }
                             }
                             Surface(
@@ -2076,11 +2295,12 @@ fun SettingsListHome(
                                     activeBottomSheet = null
                                     showTimeBottomSheet = true
                                 },
-                                color = if (autoResetMode == "custom") SapphireAvatar else Color(0xFFF1F5F9),
-                                shape = optShape
+                                color = if (autoResetMode == "custom") SapphireAvatar else palette.elevatedBg,
+                                shape = optShape,
+                                tonalElevation = 0.dp
                             ) {
                                 Box(Modifier.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
-                                    Text(if (autoResetMode == "custom") "Custom ($formattedCustom)" else "Custom Time", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (autoResetMode == "custom") Color.White else Color(0xFF475569))
+                                    Text(if (autoResetMode == "custom") "Custom ($formattedCustom)" else "Custom Time", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (autoResetMode == "custom") Color.White else palette.textSecondary)
                                 }
                             }
                         }
@@ -2092,16 +2312,17 @@ fun SettingsListHome(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Contact Support", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
+                    Text("Contact Support", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
                     val mailShape = RoundedCornerShape(16.dp)
                     Surface(
                         modifier = Modifier.fillMaxWidth().clip(mailShape).clickable {
                             val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@smartalert.in"))
                             context.startActivity(Intent.createChooser(mail, "Email Support"))
                         },
-                        color = Color(0xFFF8FAFC),
+                        color = palette.elevatedBg,
                         shape = mailShape,
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        tonalElevation = 0.dp,
+                        border = BorderStroke(1.dp, palette.borderColor)
                     ) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFE0E7FF)), contentAlignment = Alignment.Center) {
@@ -2109,8 +2330,8 @@ fun SettingsListHome(
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Email Support", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                                Text("support@smartalert.in", fontSize = 11.sp, color = Color.Gray)
+                                Text("Email Support", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
+                                Text("support@smartalert.in", fontSize = 11.sp, color = palette.textSecondary)
                             }
                             Text("→", fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
                         }
@@ -2122,15 +2343,16 @@ fun SettingsListHome(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Refer a Merchant Friend", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
+                    Text("Refer a Merchant Friend", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
                     Surface(
-                        color = Color(0xFFEEF2FF),
+                        color = palette.pillBg,
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE0E7FF))
+                        tonalElevation = 0.dp,
+                        border = BorderStroke(1.dp, palette.borderColor)
                     ) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("YOUR INVITE CODE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                                Text("YOUR INVITE CODE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
                                 Text("SMARTALERT25", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar)
                             }
                             Button(
@@ -2163,9 +2385,9 @@ fun SettingsListHome(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Privacy & Data Security", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
-                    Text("• Zero Server Upload: Payment notifications and SMS alerts are read locally on your phone to speak amounts aloud.", fontSize = 12.sp, color = Color(0xFF475569))
-                    Text("• No Bank Passwords / PINs: Smart Alert never asks for UPI PIN, OTP, or bank login credentials.", fontSize = 12.sp, color = Color(0xFF475569))
+                    Text("Privacy & Data Security", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
+                    Text("• Zero Server Upload: Payment notifications and SMS alerts are read locally on your phone to speak amounts aloud.", fontSize = 12.sp, color = palette.textSecondary)
+                    Text("• No Bank Passwords / PINs: Smart Alert never asks for UPI PIN, OTP, or bank login credentials.", fontSize = 12.sp, color = palette.textSecondary)
                     Spacer(Modifier.height(14.dp))
                 }
             }
@@ -2174,19 +2396,25 @@ fun SettingsListHome(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp)
+        contentPadding = PaddingValues(bottom = 86.dp)
     ) {
         item {
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxWidth().background(palette.cardBg).padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Settings", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
-                    Text("Manage soundbox, apps, team & alerts", fontSize = 11.sp, color = Color.Gray)
+                    Text("Settings", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                    Text("Manage soundbox, apps, team & alerts", fontSize = 11.sp, color = palette.textSecondary)
                 }
-                Surface(color = Color(0xFFEEF2FF), shape = RoundedCornerShape(8.dp), tonalElevation = 0.dp) {
-                    Text("Smart Alert", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                Surface(color = palette.pillBg, shape = RoundedCornerShape(8.dp), tonalElevation = 0.dp) {
+                    Text(
+                        "Smart Alert",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
                 }
             }
         }
@@ -2226,19 +2454,20 @@ fun SettingsListHome(
             }
         }
 
-        // Clean Settings List Group 1 (Color-tinted circle avatars)
+        // Clean Settings List Group 1
         item {
-            Text("SOUNDBOX & PAYMENT APPS", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text("SOUNDBOX & PAYMENT APPS", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             val cardShape = RoundedCornerShape(24.dp)
             Surface(
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape),
                 shape = cardShape,
-                color = Color.White,
+                color = palette.cardBg,
                 tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                border = BorderStroke(1.dp, palette.borderColor)
             ) {
                 Column {
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFEEF2FF),
                         badgeContent = { Icon(Icons.Rounded.Apps, contentDescription = null, tint = SapphireAvatar, modifier = Modifier.size(19.dp)) },
                         title = "Payment Apps & Sources",
@@ -2246,8 +2475,9 @@ fun SettingsListHome(
                         pillText = "Apps",
                         onClick = { onNavigateSubPage("sources") }
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = palette.borderColor)
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFEDE9FE),
                         badgeContent = { Text(langBadgeFor(activeLangObj.code), color = Color(0xFF6D28D9), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) },
                         title = "Voice & Language Studio",
@@ -2255,17 +2485,19 @@ fun SettingsListHome(
                         pillText = activeLangObj.englishName,
                         onClick = { onNavigateSubPage("voice") }
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = palette.borderColor)
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFFEF3C7),
                         badgeContent = { Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(19.dp)) },
                         title = "Alert Chime & App Sounds",
                         subtitle = activeChimeObj.name,
-                        pillText = "7 Tones",
+                        pillText = activeChimeObj.name,
                         onClick = { activeBottomSheet = "chimes" }
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = palette.borderColor)
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFE0F2FE),
                         badgeContent = { Icon(Icons.Rounded.Groups, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(19.dp)) },
                         title = "Team & Staff Voice Alerts",
@@ -2277,35 +2509,55 @@ fun SettingsListHome(
             }
         }
 
-        // Clean Settings List Group 2
+        // Clean Settings List Group 2 (Theme + Rules + Reset + Permissions)
         item {
-            Text("RULES & SCHEDULE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text("THEME, RULES & SCHEDULE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             val cardShape = RoundedCornerShape(24.dp)
             Surface(
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape),
                 shape = cardShape,
-                color = Color.White,
+                color = palette.cardBg,
                 tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                border = BorderStroke(1.dp, palette.borderColor)
             ) {
                 Column {
                     SettingsMenuRow(
+                        palette = palette,
+                        avatarBg = Color(0xFFEEF2FF),
+                        badgeContent = {
+                            Icon(
+                                if (darkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                                contentDescription = null,
+                                tint = SapphireAvatar,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        },
+                        title = "App Theme",
+                        subtitle = if (darkTheme) "Dark Theme active" else "Light Theme active",
+                        pillText = if (darkTheme) "Dark" else "Light",
+                        onClick = { activeBottomSheet = "theme" }
+                    )
+                    HorizontalDivider(color = palette.borderColor)
+                    SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFE0E7FF),
                         badgeContent = { Icon(Icons.Rounded.FilterList, contentDescription = null, tint = SapphireAvatar, modifier = Modifier.size(19.dp)) },
                         title = "Smart Filtering & Rules",
                         subtitle = "Min: ${if (minAmount == 0) "All" else "₹$minAmount+"} • Repeat: ${repeatCount}x",
                         onClick = { activeBottomSheet = "rules" }
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = palette.borderColor)
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFFEF3C7),
                         badgeContent = { Icon(Icons.Rounded.Schedule, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(19.dp)) },
                         title = "Daily Counter Reset",
                         subtitle = "Schedule: $resetSummary",
                         onClick = { activeBottomSheet = "reset" }
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = palette.borderColor)
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFECFDF5),
                         badgeContent = { Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(19.dp)) },
                         title = "System Permissions & Battery",
@@ -2319,25 +2571,27 @@ fun SettingsListHome(
 
         // Clean Settings List Group 3
         item {
-            Text("HELP, SUPPORT & COMMUNITY", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.Gray, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text("HELP, SUPPORT & COMMUNITY", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             val cardShape = RoundedCornerShape(24.dp)
             Surface(
                 modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape),
                 shape = cardShape,
-                color = Color.White,
+                color = palette.cardBg,
                 tonalElevation = 0.dp,
-                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                border = BorderStroke(1.dp, palette.borderColor)
             ) {
                 Column {
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFE0F2FE),
                         badgeContent = { Text("?", color = Color(0xFF0284C7), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) },
                         title = "Contact Support",
                         subtitle = "Email & setup troubleshooting",
                         onClick = { activeBottomSheet = "support" }
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = palette.borderColor)
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFEDE9FE),
                         badgeContent = { Text("↗", color = Color(0xFF6D28D9), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) },
                         title = "Refer a Friend",
@@ -2345,16 +2599,18 @@ fun SettingsListHome(
                         pillText = "Share",
                         onClick = { activeBottomSheet = "refer" }
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = palette.borderColor)
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFFEF3C7),
                         badgeContent = { Text("★", color = Color(0xFFD97706), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) },
                         title = "Rate Us on Play Store",
                         subtitle = "Support our app with a quick review",
                         onClick = { Toast.makeText(context, "Thank you for rating Smart Alert 5 Stars!", Toast.LENGTH_SHORT).show() }
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = palette.borderColor)
                     SettingsMenuRow(
+                        palette = palette,
                         avatarBg = Color(0xFFEEF2FF),
                         badgeContent = { Icon(Icons.Rounded.Shield, contentDescription = null, tint = SapphireAvatar, modifier = Modifier.size(18.dp)) },
                         title = "Privacy Policy & Terms",
@@ -2369,6 +2625,7 @@ fun SettingsListHome(
 
 @Composable
 fun SettingsMenuRow(
+    palette: AppUiPalette,
     avatarBg: Color = Color(0xFFEEF2FF),
     badgeContent: @Composable () -> Unit,
     title: String,
@@ -2388,21 +2645,28 @@ fun SettingsMenuRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
-            Text(subtitle, fontSize = 10.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+            Text(subtitle, fontSize = 10.sp, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (pillText != null) {
-            Surface(color = Color(0xFFEEF2FF), shape = RoundedCornerShape(8.dp), tonalElevation = 0.dp) {
-                Text(pillText, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SapphireAvatar, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+            Surface(color = palette.pillBg, shape = RoundedCornerShape(8.dp), tonalElevation = 0.dp) {
+                Text(
+                    pillText,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
             }
             Spacer(Modifier.width(6.dp))
         }
-        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color(0xFF94A3B8))
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = palette.textSecondary)
     }
 }
 
 @Composable
 fun CustomCalendarRangeSheet(
+    palette: AppUiPalette,
     initialStartMs: Long?,
     initialEndMs: Long?,
     onApply: (Long, Long) -> Unit,
@@ -2442,58 +2706,60 @@ fun CustomCalendarRangeSheet(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Select Date Range", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
-                Text("Tap start date, then tap end date", fontSize = 11.sp, color = Color.Gray)
+                Text("Select Date Range", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
+                Text("Tap start date, then tap end date", fontSize = 11.sp, color = palette.textSecondary)
             }
             Box(
                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onClose() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray)
+                Icon(Icons.Rounded.Close, contentDescription = null, tint = palette.textSecondary)
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Surface(
                 modifier = Modifier.weight(1f),
-                color = Color(0xFFF8FAFC),
+                color = palette.elevatedBg,
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.5.dp, if (pickingStage == "start") SapphireAvatar else Color(0xFFE2E8F0))
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.5.dp, if (pickingStage == "start") SapphireAvatar else palette.borderColor)
             ) {
                 Column(Modifier.padding(10.dp)) {
-                    Text("FROM DATE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                    Text(fmtFull.format(startDayCal.time), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                    Text("FROM DATE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
+                    Text(fmtFull.format(startDayCal.time), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                 }
             }
             Surface(
                 modifier = Modifier.weight(1f),
-                color = Color(0xFFF8FAFC),
+                color = palette.elevatedBg,
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.5.dp, if (pickingStage == "end") SapphireAvatar else Color(0xFFE2E8F0))
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.5.dp, if (pickingStage == "end") SapphireAvatar else palette.borderColor)
             ) {
                 Column(Modifier.padding(10.dp)) {
-                    Text("TO DATE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
-                    Text(fmtFull.format(endDayCal.time), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F172A))
+                    Text("TO DATE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
+                    Text(fmtFull.format(endDayCal.time), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                 }
             }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F9)).padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.elevatedBg).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
-                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).clickable {
+                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(palette.cardBg).clickable {
                     if (viewMonth == 0) { viewMonth = 11; viewYear-- } else viewMonth--
                 },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = SapphireAvatar)
             }
-            Text(fmtMonthYear.format(monthHeaderCal.time), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF0F172A))
+            Text(fmtMonthYear.format(monthHeaderCal.time), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = palette.textPrimary)
             Box(
-                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).clickable {
+                modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(palette.cardBg).clickable {
                     if (viewMonth == 11) { viewMonth = 0; viewYear++ } else viewMonth++
                 },
                 contentAlignment = Alignment.Center
@@ -2504,7 +2770,7 @@ fun CustomCalendarRangeSheet(
 
         Row(modifier = Modifier.fillMaxWidth()) {
             listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa").forEach { day ->
-                Text(day, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                Text(day, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
             }
         }
 
@@ -2529,13 +2795,13 @@ fun CustomCalendarRangeSheet(
 
                             val bg = when {
                                 isEdge -> SapphireAvatar
-                                inRange -> Color(0xFFE0E7FF)
-                                else -> Color(0xFFF8FAFC)
+                                inRange -> palette.pillSelectedBg
+                                else -> palette.elevatedBg
                             }
                             val fg = when {
                                 isEdge -> Color.White
-                                inRange -> SapphireAvatar
-                                else -> Color(0xFF1E293B)
+                                inRange -> palette.pillSelectedText
+                                else -> palette.textPrimary
                             }
 
                             Box(
@@ -2578,6 +2844,7 @@ fun CustomCalendarRangeSheet(
 
 @Composable
 fun CustomShiftTimeSheet(
+    palette: AppUiPalette,
     initialHour: Int,
     initialMin: Int,
     initialAmpm: String,
@@ -2594,14 +2861,14 @@ fun CustomShiftTimeSheet(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Set Daily Reset Time", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Color(0xFF0F172A))
-                Text("Choose when today's counter resets to ₹0.00", fontSize = 11.sp, color = Color.Gray)
+                Text("Set Daily Reset Time", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
+                Text("Choose when today's counter resets to ₹0.00", fontSize = 11.sp, color = palette.textSecondary)
             }
             Box(
                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onClose() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.Gray)
+                Icon(Icons.Rounded.Close, contentDescription = null, tint = palette.textSecondary)
             }
         }
 
@@ -2618,7 +2885,7 @@ fun CustomShiftTimeSheet(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("QUICK SHIFT PRESETS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+            Text("QUICK SHIFT PRESETS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 listOf(
                     Triple(12, 0, "AM") to "12:00 AM",
@@ -2631,11 +2898,12 @@ fun CustomShiftTimeSheet(
                         modifier = Modifier.weight(1f).clip(pShape).clickable {
                             tempHour = preset.first; tempMin = preset.second; tempAmpm = preset.third
                         },
-                        color = Color(0xFFF1F5F9),
-                        shape = pShape
+                        color = palette.elevatedBg,
+                        shape = pShape,
+                        tonalElevation = 0.dp
                     ) {
                         Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+                            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                         }
                     }
                 }
@@ -2643,7 +2911,7 @@ fun CustomShiftTimeSheet(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("SELECT HOUR", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+            Text("SELECT HOUR", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
             listOf(listOf(1, 2, 3, 4, 5, 6), listOf(7, 8, 9, 10, 11, 12)).forEach { rowHours ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     rowHours.forEach { h ->
@@ -2651,11 +2919,12 @@ fun CustomShiftTimeSheet(
                         val hShape = RoundedCornerShape(10.dp)
                         Surface(
                             modifier = Modifier.weight(1f).clip(hShape).clickable { tempHour = h },
-                            color = if (active) SapphireAvatar else Color(0xFFF1F5F9),
-                            shape = hShape
+                            color = if (active) SapphireAvatar else palette.elevatedBg,
+                            shape = hShape,
+                            tonalElevation = 0.dp
                         ) {
                             Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                Text(String.format(Locale.US, "%02d", h), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else Color(0xFF1E293B))
+                                Text(String.format(Locale.US, "%02d", h), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else palette.textPrimary)
                             }
                         }
                     }
@@ -2665,36 +2934,38 @@ fun CustomShiftTimeSheet(
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("MINUTE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                Text("MINUTE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(0, 15, 30, 45).forEach { m ->
                         val active = tempMin == m
                         val mShape = RoundedCornerShape(10.dp)
                         Surface(
                             modifier = Modifier.weight(1f).clip(mShape).clickable { tempMin = m },
-                            color = if (active) SapphireAvatar else Color(0xFFF1F5F9),
-                            shape = mShape
+                            color = if (active) SapphireAvatar else palette.elevatedBg,
+                            shape = mShape,
+                            tonalElevation = 0.dp
                         ) {
                             Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                Text(String.format(Locale.US, "%02d", m), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else Color(0xFF1E293B))
+                                Text(String.format(Locale.US, "%02d", m), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else palette.textPrimary)
                             }
                         }
                     }
                 }
             }
             Column(Modifier.weight(0.7f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("PERIOD", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.Gray)
+                Text("PERIOD", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.textSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("AM", "PM").forEach { ap ->
                         val active = tempAmpm == ap
                         val apShape = RoundedCornerShape(10.dp)
                         Surface(
                             modifier = Modifier.weight(1f).clip(apShape).clickable { tempAmpm = ap },
-                            color = if (active) SapphireAvatar else Color(0xFFF1F5F9),
-                            shape = apShape
+                            color = if (active) SapphireAvatar else palette.elevatedBg,
+                            shape = apShape,
+                            tonalElevation = 0.dp
                         ) {
                             Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                Text(ap, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else Color(0xFF1E293B))
+                                Text(ap, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = if (active) Color.White else palette.textPrimary)
                             }
                         }
                     }
