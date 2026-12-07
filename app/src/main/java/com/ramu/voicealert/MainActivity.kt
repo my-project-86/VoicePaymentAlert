@@ -29,6 +29,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -77,15 +78,16 @@ import java.util.Locale
 val DeepRoyalIndigo = Color(0xFF1E1B4B)
 val SapphireAvatar = Color(0xFF3730A3)
 val SoftCanvasBg = Color(0xFFECEFF6)
-val DarkCanvasBg = Color(0xFF0B0F19)
-val DarkCardBg = Color(0xFF151B2B)
-val DarkElevatedBg = Color(0xFF1E263B)
-val DarkBorderColor = Color(0xFF28324A)
+val DarkCanvasBg = Color(0xFF090D16)
+val DarkCardBg = Color(0xFF121826)
+val DarkElevatedBg = Color(0xFF1B2336)
+val DarkBorderColor = Color(0xFF2B3650)
 val GoldWaveAccent = Color(0xFFF59E0B)
 val SkyWaveAccent = Color(0xFF38BDF8)
 
 data class AppUiPalette(
     val isDark: Boolean,
+    val themeMode: String,
     val canvasBg: Color,
     val cardBg: Color,
     val elevatedBg: Color,
@@ -98,35 +100,68 @@ data class AppUiPalette(
     val navBg: Color
 )
 
-fun appPalette(darkTheme: Boolean): AppUiPalette = if (darkTheme) {
-    AppUiPalette(
-        isDark = true,
-        canvasBg = DarkCanvasBg,
-        cardBg = DarkCardBg,
-        elevatedBg = DarkElevatedBg,
-        borderColor = DarkBorderColor,
-        textPrimary = Color(0xFFF8FAFC),
-        textSecondary = Color(0xFF94A3B8),
-        pillBg = Color(0xFF1E263B),
-        pillSelectedBg = Color(0xFF312E81),
-        pillSelectedText = Color.White,
-        navBg = DarkCardBg
-    )
-} else {
-    AppUiPalette(
-        isDark = false,
-        canvasBg = SoftCanvasBg,
-        cardBg = Color.White,
-        elevatedBg = Color(0xFFF1F5F9),
-        borderColor = Color(0xFFE2E8F0),
-        textPrimary = Color(0xFF0F172A),
-        textSecondary = Color(0xFF64748B),
-        pillBg = Color(0xFFEEF2FF),
-        pillSelectedBg = Color(0xFFEEF2FF),
-        pillSelectedText = SapphireAvatar,
-        navBg = Color.White
-    )
+fun appPalette(themeMode: String, systemDark: Boolean): AppUiPalette {
+    val isDark = when (themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> systemDark
+    }
+    return if (isDark) {
+        AppUiPalette(
+            isDark = true,
+            themeMode = themeMode,
+            canvasBg = DarkCanvasBg,
+            cardBg = DarkCardBg,
+            elevatedBg = DarkElevatedBg,
+            borderColor = DarkBorderColor,
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFF94A3B8),
+            pillBg = Color(0xFF1E293B),
+            pillSelectedBg = Color(0xFF3730A3),
+            pillSelectedText = Color.White,
+            navBg = DarkCardBg
+        )
+    } else {
+        AppUiPalette(
+            isDark = false,
+            themeMode = themeMode,
+            canvasBg = SoftCanvasBg,
+            cardBg = Color.White,
+            elevatedBg = Color(0xFFF1F5F9),
+            borderColor = Color(0xFFE2E8F0),
+            textPrimary = Color(0xFF0F172A),
+            textSecondary = Color(0xFF64748B),
+            pillBg = Color(0xFFEEF2FF),
+            pillSelectedBg = Color(0xFFEEF2FF),
+            pillSelectedText = SapphireAvatar,
+            navBg = Color.White
+        )
+    }
 }
+
+@Composable
+fun themedSwitchColors(palette: AppUiPalette): SwitchColors = SwitchDefaults.colors(
+    checkedThumbColor = Color.White,
+    checkedTrackColor = if (palette.isDark) Color(0xFF4F46E5) else SapphireAvatar,
+    uncheckedThumbColor = Color.White,
+    uncheckedTrackColor = if (palette.isDark) Color(0xFF334155) else Color(0xFFCBD5E1),
+    uncheckedBorderColor = if (palette.isDark) Color(0xFF475569) else Color(0xFF94A3B8)
+)
+
+@Composable
+fun themedTextFieldColors(palette: AppUiPalette): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = palette.textPrimary,
+    unfocusedTextColor = palette.textPrimary,
+    focusedContainerColor = palette.elevatedBg,
+    unfocusedContainerColor = palette.elevatedBg,
+    focusedBorderColor = Color(0xFF6366F1),
+    unfocusedBorderColor = palette.borderColor,
+    focusedPlaceholderColor = palette.textSecondary,
+    unfocusedPlaceholderColor = palette.textSecondary,
+    focusedLabelColor = Color(0xFF818CF8),
+    unfocusedLabelColor = palette.textSecondary,
+    cursorColor = Color(0xFF818CF8)
+)
 
 data class TxnRecord(
     val source: String,
@@ -206,23 +241,25 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         setContent {
             val prefs = remember { getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE) }
-            val darkTheme = remember { mutableStateOf(prefs.getBoolean("dark_theme", false)) }
+            val systemDark = isSystemInDarkTheme()
+            val themeMode = remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
+            val palette = remember(themeMode.value, systemDark) { appPalette(themeMode.value, systemDark) }
 
             MaterialTheme(
-                colorScheme = if (darkTheme.value) {
+                colorScheme = if (palette.isDark) {
                     darkColorScheme(
                         primary = SapphireAvatar,
                         secondary = DeepRoyalIndigo,
-                        background = DarkCanvasBg,
-                        surface = DarkCardBg,
+                        background = palette.canvasBg,
+                        surface = palette.cardBg,
                         surfaceTint = Color.Transparent
                     )
                 } else {
                     lightColorScheme(
                         primary = SapphireAvatar,
                         secondary = DeepRoyalIndigo,
-                        background = SoftCanvasBg,
-                        surface = Color.White,
+                        background = palette.canvasBg,
+                        surface = palette.cardBg,
                         surfaceTint = Color.Transparent
                     )
                 }
@@ -236,10 +273,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 Box(modifier = Modifier.fillMaxSize().background(DeepRoyalIndigo)) {
                     SmartAlertMainContainer(
                         splashFinished = !showSplash,
-                        darkTheme = darkTheme.value,
-                        onThemeChange = { isDark ->
-                            darkTheme.value = isDark
-                            prefs.edit().putBoolean("dark_theme", isDark).apply()
+                        palette = palette,
+                        onThemeModeChange = { mode ->
+                            themeMode.value = mode
+                            prefs.edit().putString("theme_mode", mode).apply()
                         },
                         onPlayTest = { playTestAudio() },
                         onPlayChimeOnly = { playChimeTone(it) }
@@ -281,7 +318,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 110) }, 105)
             }
             "gpay_bell" -> {
-                tg.startTone(ToneGenerator.TONE_CDMA_PIP, 140)
+                tg.startTone(ToneGenerator.TONE_CDMA_SOFT_PIP, 140)
                 mainHandler.postDelayed({ tg.startTone(ToneGenerator.TONE_CDMA_CONFIRM, 180) }, 170)
             }
             "temple_bell" -> {
@@ -401,19 +438,17 @@ fun AnimatedLaunchSplash() {
 @Composable
 fun SmartAlertMainContainer(
     splashFinished: Boolean,
-    darkTheme: Boolean,
-    onThemeChange: (Boolean) -> Unit,
+    palette: AppUiPalette,
+    onThemeModeChange: (String) -> Unit,
     onPlayTest: () -> Unit,
     onPlayChimeOnly: (String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE) }
-    val palette = remember(darkTheme) { appPalette(darkTheme) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var settingsSubPage by remember { mutableStateOf<String?>(null) }
 
-    // System back button on Settings sub-pages returns to Settings list instead of exiting app
     BackHandler(enabled = selectedTab == 3 && settingsSubPage != null) {
         settingsSubPage = null
     }
@@ -509,7 +544,6 @@ fun SmartAlertMainContainer(
                             }
                         }
 
-                        // Permission 1: Notification Listener
                         val row1Shape = RoundedCornerShape(18.dp)
                         Surface(
                             modifier = Modifier
@@ -552,7 +586,6 @@ fun SmartAlertMainContainer(
                             }
                         }
 
-                        // Permission 2: Unrestricted Battery Optimization
                         val row2Shape = RoundedCornerShape(18.dp)
                         Surface(
                             modifier = Modifier
@@ -665,8 +698,7 @@ fun SmartAlertMainContainer(
                 2 -> MyQrScreen(palette = palette, prefs = prefs)
                 3 -> SettingsContainer(
                     palette = palette,
-                    darkTheme = darkTheme,
-                    onThemeChange = onThemeChange,
+                    onThemeModeChange = onThemeModeChange,
                     prefs = prefs,
                     subPage = settingsSubPage,
                     onNavigateSubPage = { settingsSubPage = it },
@@ -684,7 +716,7 @@ fun SmartAlertMainContainer(
             }
         }
 
-        // Floating Pill Dock Navbar (No top gap or shadow box)
+        // Floating Pill Dock Navbar
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -729,13 +761,13 @@ fun SmartAlertMainContainer(
                                 Icon(
                                     icon,
                                     contentDescription = label,
-                                    tint = if (darkTheme) Color(0xFFC7D2FE) else SapphireAvatar,
+                                    tint = if (palette.isDark) Color(0xFFC7D2FE) else SapphireAvatar,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     label,
-                                    color = if (darkTheme) Color.White else SapphireAvatar,
+                                    color = if (palette.isDark) Color.White else SapphireAvatar,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 12.sp
                                 )
@@ -1349,6 +1381,7 @@ fun MyQrScreen(palette: AppUiPalette, prefs: android.content.SharedPreferences) 
                     value = tempShop,
                     onValueChange = { tempShop = it },
                     label = { Text("Shop / Merchant Name") },
+                    colors = themedTextFieldColors(palette),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )
@@ -1356,6 +1389,7 @@ fun MyQrScreen(palette: AppUiPalette, prefs: android.content.SharedPreferences) 
                     value = tempUpi,
                     onValueChange = { tempUpi = it },
                     label = { Text("UPI ID (e.g. name@ybl)") },
+                    colors = themedTextFieldColors(palette),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )
@@ -1568,8 +1602,7 @@ fun AlignedSubPageTopBar(palette: AppUiPalette, title: String, subtitle: String,
 @Composable
 fun SettingsContainer(
     palette: AppUiPalette,
-    darkTheme: Boolean,
-    onThemeChange: (Boolean) -> Unit,
+    onThemeModeChange: (String) -> Unit,
     prefs: android.content.SharedPreferences,
     subPage: String?,
     onNavigateSubPage: (String?) -> Unit,
@@ -1587,8 +1620,7 @@ fun SettingsContainer(
         "team" -> TeamAlertsSubPage(palette = palette, prefs = prefs, onBack = { onNavigateSubPage(null) })
         else -> SettingsListHome(
             palette = palette,
-            darkTheme = darkTheme,
-            onThemeChange = onThemeChange,
+            onThemeModeChange = onThemeModeChange,
             prefs = prefs,
             masterOn = masterOn,
             isPermissionOk = isPermissionOk,
@@ -1691,7 +1723,7 @@ fun SourcesSubPage(palette: AppUiPalette, prefs: android.content.SharedPreferenc
                                 }
                                 editor.apply()
                             },
-                            colors = SwitchDefaults.colors(checkedTrackColor = SapphireAvatar)
+                            colors = themedSwitchColors(palette)
                         )
                     }
                 }
@@ -1719,7 +1751,7 @@ fun SourcesSubPage(palette: AppUiPalette, prefs: android.content.SharedPreferenc
                                 enabledMap[pkg] = it
                                 prefs.edit().putBoolean("src_$pkg", it).apply()
                             },
-                            colors = SwitchDefaults.colors(checkedTrackColor = SapphireAvatar)
+                            colors = themedSwitchColors(palette)
                         )
                     }
                 }
@@ -1973,7 +2005,7 @@ fun TeamAlertsSubPage(palette: AppUiPalette, prefs: android.content.SharedPrefer
                                 members[idx] = m.copy(active = it)
                                 persistMembers()
                             },
-                            colors = SwitchDefaults.colors(checkedTrackColor = SapphireAvatar)
+                            colors = themedSwitchColors(palette)
                         )
                     }
                 }
@@ -1992,6 +2024,7 @@ fun TeamAlertsSubPage(palette: AppUiPalette, prefs: android.content.SharedPrefer
                             value = newName,
                             onValueChange = { newName = it },
                             placeholder = { Text("Staff Name (e.g. Kiran - Counter 2)", fontSize = 12.sp) },
+                            colors = themedTextFieldColors(palette),
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         )
@@ -1999,6 +2032,7 @@ fun TeamAlertsSubPage(palette: AppUiPalette, prefs: android.content.SharedPrefer
                             value = newPhone,
                             onValueChange = { newPhone = it },
                             placeholder = { Text("Mobile Number (+91 98XXX XXXXX)", fontSize = 12.sp) },
+                            colors = themedTextFieldColors(palette),
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         )
@@ -2026,8 +2060,7 @@ fun TeamAlertsSubPage(palette: AppUiPalette, prefs: android.content.SharedPrefer
 @Composable
 fun SettingsListHome(
     palette: AppUiPalette,
-    darkTheme: Boolean,
-    onThemeChange: (Boolean) -> Unit,
+    onThemeModeChange: (String) -> Unit,
     prefs: android.content.SharedPreferences,
     masterOn: Boolean,
     isPermissionOk: Boolean,
@@ -2058,6 +2091,11 @@ fun SettingsListHome(
     val activeChimeObj = CHIME_OPTIONS.find { it.id == chimeType } ?: CHIME_OPTIONS[0]
     val formattedCustom = String.format(Locale.US, "%02d:%02d %s", customHour12, customMinute, customAmpm)
     val resetSummary = if (!autoResetEnabled) "Off" else if (autoResetMode == "default") "Default (12:00 AM)" else "Custom ($formattedCustom)"
+    val themePillLabel = when (palette.themeMode) {
+        "dark" -> "Dark"
+        "light" -> "Light"
+        else -> "Default"
+    }
 
     if (showTimeBottomSheet) {
         ModalBottomSheet(
@@ -2097,18 +2135,19 @@ fun SettingsListHome(
             when (activeBottomSheet) {
                 "theme" -> Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("App Theme", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = palette.textPrimary)
                     listOf(
-                        false to ("Light Theme" to "Clean light canvas with Royal Indigo accents"),
-                        true to ("Dark Theme" to "Low-glare dark mode for night & counter use")
-                    ).forEach { (isDarkOpt, pair) ->
-                        val sel = darkTheme == isDarkOpt
+                        Triple("system", "Default (System)", "Follows your mobile light or dark theme"),
+                        Triple("light", "Light Theme", "Clean light canvas with Royal Indigo accents"),
+                        Triple("dark", "Dark Theme", "Low-glare dark mode for night & counter use")
+                    ).forEach { (modeId, titleText, descText) ->
+                        val sel = palette.themeMode == modeId
                         val optShape = RoundedCornerShape(16.dp)
                         Surface(
                             modifier = Modifier.fillMaxWidth().clip(optShape).clickable {
-                                onThemeChange(isDarkOpt)
+                                onThemeModeChange(modeId)
                             },
                             color = if (sel) palette.pillSelectedBg else palette.elevatedBg,
                             shape = optShape,
@@ -2116,18 +2155,22 @@ fun SettingsListHome(
                             border = BorderStroke(1.5.dp, if (sel) SapphireAvatar else palette.borderColor)
                         ) {
                             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(38.dp).clip(CircleShape).background(if (isDarkOpt) Color(0xFF1E1B4B) else Color(0xFFEEF2FF)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFEEF2FF)), contentAlignment = Alignment.Center) {
                                     Icon(
-                                        if (isDarkOpt) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                                        when (modeId) {
+                                            "dark" -> Icons.Rounded.DarkMode
+                                            "light" -> Icons.Rounded.LightMode
+                                            else -> Icons.Rounded.PhoneAndroid
+                                        },
                                         contentDescription = null,
-                                        tint = if (isDarkOpt) GoldWaveAccent else SapphireAvatar,
+                                        tint = SapphireAvatar,
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(pair.first, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
-                                    Text(pair.second, fontSize = 11.sp, color = palette.textSecondary)
+                                    Text(titleText, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
+                                    Text(descText, fontSize = 11.sp, color = palette.textSecondary)
                                 }
                                 if (sel) {
                                     Box(Modifier.size(24.dp).clip(CircleShape).background(SapphireAvatar), contentAlignment = Alignment.Center) {
@@ -2159,7 +2202,7 @@ fun SettingsListHome(
                             Switch(
                                 checked = perAppSounds,
                                 onCheckedChange = { perAppSounds = it; prefs.edit().putBoolean("per_app_sounds", it).apply() },
-                                colors = SwitchDefaults.colors(checkedTrackColor = SapphireAvatar)
+                                colors = themedSwitchColors(palette)
                             )
                         }
                     }
@@ -2252,7 +2295,7 @@ fun SettingsListHome(
                         Switch(
                             checked = verifiedSmsOnly,
                             onCheckedChange = { verifiedSmsOnly = it; prefs.edit().putBoolean("verified_sms_only", it).apply() },
-                            colors = SwitchDefaults.colors(checkedTrackColor = SapphireAvatar)
+                            colors = themedSwitchColors(palette)
                         )
                     }
                     Spacer(Modifier.height(10.dp))
@@ -2271,7 +2314,7 @@ fun SettingsListHome(
                         Switch(
                             checked = autoResetEnabled,
                             onCheckedChange = { autoResetEnabled = it; prefs.edit().putBoolean("auto_reset_enabled", it).apply() },
-                            colors = SwitchDefaults.colors(checkedTrackColor = SapphireAvatar)
+                            colors = themedSwitchColors(palette)
                         )
                     }
                     if (autoResetEnabled) {
@@ -2425,7 +2468,8 @@ fun SettingsListHome(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 color = DeepRoyalIndigo,
-                tonalElevation = 0.dp
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.dp, if (palette.isDark) Color(0xFF312E81) else DeepRoyalIndigo)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2437,7 +2481,7 @@ fun SettingsListHome(
                             Text("Master Soundbox Speaker", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color.White)
                             Text(if (masterOn) "Active • Speaking incoming payments" else "Muted • Silent logging only", fontSize = 10.sp, color = Color.White.copy(alpha = 0.72f))
                         }
-                        Switch(checked = masterOn, onCheckedChange = onMasterToggle, colors = SwitchDefaults.colors(checkedTrackColor = SapphireAvatar))
+                        Switch(checked = masterOn, onCheckedChange = onMasterToggle, colors = themedSwitchColors(palette))
                     }
 
                     HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
@@ -2447,7 +2491,7 @@ fun SettingsListHome(
                         Switch(
                             checked = forceMaxVol,
                             onCheckedChange = { forceMaxVol = it; prefs.edit().putBoolean("force_max_vol", it).apply() },
-                            colors = SwitchDefaults.colors(checkedTrackColor = SapphireAvatar)
+                            colors = themedSwitchColors(palette)
                         )
                     }
                 }
@@ -2509,7 +2553,7 @@ fun SettingsListHome(
             }
         }
 
-        // Clean Settings List Group 2 (Theme + Rules + Reset + Permissions)
+        // Clean Settings List Group 2
         item {
             Text("THEME, RULES & SCHEDULE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             val cardShape = RoundedCornerShape(24.dp)
@@ -2526,15 +2570,23 @@ fun SettingsListHome(
                         avatarBg = Color(0xFFEEF2FF),
                         badgeContent = {
                             Icon(
-                                if (darkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+                                when (palette.themeMode) {
+                                    "dark" -> Icons.Rounded.DarkMode
+                                    "light" -> Icons.Rounded.LightMode
+                                    else -> Icons.Rounded.PhoneAndroid
+                                },
                                 contentDescription = null,
                                 tint = SapphireAvatar,
                                 modifier = Modifier.size(19.dp)
                             )
                         },
                         title = "App Theme",
-                        subtitle = if (darkTheme) "Dark Theme active" else "Light Theme active",
-                        pillText = if (darkTheme) "Dark" else "Light",
+                        subtitle = when (palette.themeMode) {
+                            "dark" -> "Dark Theme active"
+                            "light" -> "Light Theme active"
+                            else -> "Default (${if (palette.isDark) "Dark" else "Light"} from phone)"
+                        },
+                        pillText = themePillLabel,
                         onClick = { activeBottomSheet = "theme" }
                     )
                     HorizontalDivider(color = palette.borderColor)
