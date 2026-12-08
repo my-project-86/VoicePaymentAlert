@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
@@ -74,6 +75,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 val DeepRoyalIndigo = Color(0xFF1E1B4B)
 val SapphireAvatar = Color(0xFF3730A3)
@@ -237,8 +239,117 @@ fun langBadgeFor(code: String): String = when (code) {
     else -> "త+"
 }
 
+object HumanVoiceHelper {
+    private fun splitRupeesAndPaise(rawAmount: String): Pair<Int, Int> {
+        val cleaned = rawAmount.replace(",", "").replace("₹", "").trim()
+        val num = cleaned.toDoubleOrNull() ?: 0.0
+        val totalPaise = (num * 100.0).roundToInt()
+        return (totalPaise / 100) to (totalPaise % 100)
+    }
+
+    private fun amountPhraseForLang(langCode: String, rawAmount: String): String {
+        val (rupees, paise) = splitRupeesAndPaise(rawAmount)
+        return when (langCode) {
+            "te-IN" -> if (paise > 0) "$rupees రూపాయల $paise పైసలు" else "$rupees రూపాయలు"
+            "hi-IN" -> if (paise > 0) "$rupees रुपये $paise पैसे" else "$rupees रुपये"
+            "ta-IN" -> if (paise > 0) "$rupees ரூபாய் $paise பைசா" else "$rupees ரூபாய்"
+            "kn-IN" -> if (paise > 0) "$rupees ರೂಪಾಯಿ $paise ಪೈಸೆ" else "$rupees ರೂಪಾಯಿ"
+            "ml-IN" -> if (paise > 0) "$rupees രൂപ $paise പൈസ" else "$rupees രൂപ"
+            "mr-IN" -> if (paise > 0) "$rupees रुपये $paise पैसे" else "$rupees रुपये"
+            "gu-IN" -> if (paise > 0) "$rupees રૂપિયા $paise પૈસા" else "$rupees રૂપિયા"
+            "pa-IN" -> if (paise > 0) "$rupees ਰੁਪਏ $paise ਪੈਸੇ" else "$rupees ਰੁਪਏ"
+            "bn-IN" -> if (paise > 0) "$rupees টাকা $paise পয়সা" else "$rupees টাকা"
+            "or-IN" -> if (paise > 0) "$rupees ଟଙ୍କା $paise ପଇସା" else "$rupees ଟଙ୍କା"
+            "as-IN" -> if (paise > 0) "$rupees টকা $paise পইচা" else "$rupees টকা"
+            "bilingual" -> if (paise > 0) "$rupees rupees and $paise paise" else "$rupees rupees"
+            else -> if (paise > 0) "$rupees rupees and $paise paise" else "$rupees rupees"
+        }
+    }
+
+    fun buildHumanPhrase(
+        langCode: String,
+        templateMode: String,
+        rawAmount: String,
+        appName: String,
+        teluguAppPrefix: String = "ఫోన్ పే లో"
+    ): String {
+        val amt = amountPhraseForLang(langCode, rawAmount)
+        val cleanApp = appName.trim().ifEmpty { "UPI" }
+        val teSource = teluguAppPrefix.trim().ifEmpty { "$cleanApp లో" }
+
+        return when (langCode) {
+            "te-IN" -> if (templateMode == "short") {
+                "$amt, జమ అయ్యాయి."
+            } else {
+                "$teSource, $amt, జమ అయ్యాయి."
+            }
+            "hi-IN" -> if (templateMode == "short") {
+                "$amt, प्राप्त हुए।"
+            } else {
+                "$cleanApp पर, $amt, प्राप्त हुए।"
+            }
+            "ta-IN" -> if (templateMode == "short") {
+                "$amt, வரவு வைக்கப்பட்டுள்ளது."
+            } else {
+                "$cleanApp மூலம், $amt, பெறப்பட்டது."
+            }
+            "kn-IN" -> if (templateMode == "short") {
+                "$amt, ಜಮೆಯಾಗಿದೆ."
+            } else {
+                "$cleanApp ಮೂಲಕ, $amt, ಸ್ವೀಕರಿಸಲಾಗಿದೆ."
+            }
+            "ml-IN" -> if (templateMode == "short") {
+                "$amt, ലഭിച്ചു."
+            } else {
+                "$cleanApp വഴി, $amt, ലഭിച്ചു."
+            }
+            "mr-IN" -> if (templateMode == "short") {
+                "$amt, जमा झाले आहेत."
+            } else {
+                "$cleanApp वर, $amt, प्राप्त झाले."
+            }
+            "gu-IN" -> if (templateMode == "short") {
+                "$amt, જમા થયા છે."
+            } else {
+                "$cleanApp પર, $amt, મળ્યા છે."
+            }
+            "pa-IN" -> if (templateMode == "short") {
+                "$amt, ਪ੍ਰਾਪਤ ਹੋਏ ਹਨ।"
+            } else {
+                "$cleanApp ਉੱਤੇ, $amt, ਪ੍ਰਾਪਤ ਹੋਏ।"
+            }
+            "bn-IN" -> if (templateMode == "short") {
+                "$amt, জমা হয়েছে।"
+            } else {
+                "$cleanApp থেকে, $amt, পাওয়া গেছে।"
+            }
+            "or-IN" -> if (templateMode == "short") {
+                "$amt, ଜମା ହୋଇଛି।"
+            } else {
+                "$cleanApp ମାଧ୍ୟମରେ, $amt, ମିଳିଛି।"
+            }
+            "as-IN" -> if (templateMode == "short") {
+                "$amt, জমা হৈছে।"
+            } else {
+                "$cleanApp যোগে, $amt, লাভ কৰা হৈছে।"
+            }
+            "bilingual" -> {
+                val enPart = if (templateMode == "short") "Received $amt." else "Received $amt, on $cleanApp."
+                val tePart = if (templateMode == "short") "${amountPhraseForLang("te-IN", rawAmount)}, జమ అయ్యాయి." else "$teSource, ${amountPhraseForLang("te-IN", rawAmount)}, జమ అయ్యాయి."
+                "$enPart $tePart"
+            }
+            else -> if (templateMode == "short") {
+                "Received $amt."
+            } else {
+                "Received $amt, on $cleanApp."
+            }
+        }
+    }
+}
+
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
+    private var ttsReady: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -246,7 +357,16 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         window.setBackgroundDrawableResource(android.R.color.transparent)
         window.decorView.setBackgroundColor(android.graphics.Color.parseColor("#1E1B4B"))
         super.onCreate(savedInstanceState)
-        tts = TextToSpeech(this, this)
+
+        val preferredEngine = "com.google.android.tts"
+        val hasGoogleTts = try {
+            packageManager.getPackageInfo(preferredEngine, 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        tts = if (hasGoogleTts) TextToSpeech(this, this, preferredEngine) else TextToSpeech(this, this)
+
         setContent {
             val prefs = remember { getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE) }
             val systemDark = isSystemInDarkTheme()
@@ -346,40 +466,74 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun configureAndSpeak(msg: String, langCode: String, speed: Float, pitch: Float, queueMode: Int, utteranceId: String) {
+        val engine = tts ?: return
+        if (!ttsReady) {
+            Toast.makeText(this, "Voice engine initializing, try again in a second", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val targetLocale = when (langCode) {
+            "bilingual", "en-IN" -> Locale("en", "IN")
+            else -> Locale.forLanguageTag(langCode)
+        }
+        val langResult = engine.isLanguageAvailable(targetLocale)
+        if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            engine.language = Locale("en", "IN")
+        } else {
+            engine.language = targetLocale
+        }
+
+        engine.setSpeechRate(speed)
+        engine.setPitch(pitch)
+
+        val audioAttrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        engine.setAudioAttributes(audioAttrs)
+
+        val params = Bundle().apply {
+            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+        }
+        engine.speak(msg, queueMode, params, utteranceId)
+    }
+
     private fun playTestAudio() {
         val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
         val langCode = prefs.getString("lang_mode", "te-IN") ?: "te-IN"
         val template = prefs.getString("template_mode", "app") ?: "app"
         val chimeType = prefs.getString("chime_type", "coin") ?: "coin"
-        val speed = prefs.getFloat("voice_speed", 1.0f)
-        val pitch = prefs.getFloat("voice_pitch", 1.0f)
+        val speed = prefs.getFloat("voice_speed", 0.92f)
+        val pitch = prefs.getFloat("voice_pitch", 1.02f)
         val repeatCount = prefs.getInt("repeat_count", 1)
 
-        val msg = PaymentSources.buildSpeechPhrase(langCode, template, "500", "PhonePe", "ఫోన్ పే లో")
-        val locale = if (langCode == "bilingual") Locale("te", "IN") else Locale.forLanguageTag(langCode)
-        tts?.language = locale
-        tts?.setSpeechRate(speed)
-        tts?.setPitch(pitch)
+        val msg = HumanVoiceHelper.buildHumanPhrase(langCode, template, "500", "PhonePe", "ఫోన్ పే లో")
 
         val speakTask = Runnable {
-            tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "test")
+            configureAndSpeak(msg, langCode, speed, pitch, TextToSpeech.QUEUE_FLUSH, "test_1")
             if (repeatCount == 2) {
                 mainHandler.postDelayed({
-                    tts?.speak(msg, TextToSpeech.QUEUE_ADD, null, "test_2")
-                }, 2600)
+                    configureAndSpeak(msg, langCode, speed, pitch, TextToSpeech.QUEUE_ADD, "test_2")
+                }, 2800)
             }
         }
 
         if (chimeType != "none") {
             playChimeTone(chimeType)
-            mainHandler.postDelayed(speakTask, 420)
+            mainHandler.postDelayed(speakTask, 450)
         } else {
             speakTask.run()
         }
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) tts?.language = Locale("te", "IN")
+        if (status == TextToSpeech.SUCCESS) {
+            ttsReady = true
+            tts?.language = Locale("te", "IN")
+        } else {
+            ttsReady = false
+        }
     }
 
     override fun onDestroy() {
@@ -1780,12 +1934,12 @@ fun VoiceStudioSubPage(palette: AppUiPalette, prefs: android.content.SharedPrefe
     var langMode by remember { mutableStateOf(prefs.getString("lang_mode", "te-IN") ?: "te-IN") }
     var showLangSheet by remember { mutableStateOf(false) }
     var templateMode by remember { mutableStateOf(prefs.getString("template_mode", "app") ?: "app") }
-    var speed by remember { mutableFloatStateOf(prefs.getFloat("voice_speed", 1.0f)) }
-    var pitch by remember { mutableFloatStateOf(prefs.getFloat("voice_pitch", 1.0f)) }
+    var speed by remember { mutableFloatStateOf(prefs.getFloat("voice_speed", 0.92f)) }
+    var pitch by remember { mutableFloatStateOf(prefs.getFloat("voice_pitch", 1.02f)) }
 
     val activeLangObj = PaymentSources.SUPPORTED_LANGUAGES.find { it.code == langMode } ?: PaymentSources.SUPPORTED_LANGUAGES[0]
     val previewSentence = remember(langMode, templateMode) {
-        PaymentSources.buildSpeechPhrase(langMode, templateMode, "500", "PhonePe", "ఫోన్ పే లో")
+        HumanVoiceHelper.buildHumanPhrase(langMode, templateMode, "500", "PhonePe", "ఫోన్ పే లో")
     }
 
     if (showLangSheet) {
@@ -1921,11 +2075,11 @@ fun VoiceStudioSubPage(palette: AppUiPalette, prefs: android.content.SharedPrefe
 
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
-                            Text("Speed: ${String.format(Locale.US, "%.1fx", speed)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
-                            Slider(value = speed, onValueChange = { speed = it; prefs.edit().putFloat("voice_speed", it).apply() }, valueRange = 0.7f..1.4f)
+                            Text("Speed: ${String.format(Locale.US, "%.2fx", speed)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                            Slider(value = speed, onValueChange = { speed = it; prefs.edit().putFloat("voice_speed", it).apply() }, valueRange = 0.7f..1.35f)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text("Pitch: ${String.format(Locale.US, "%.1f", pitch)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                            Text("Pitch: ${String.format(Locale.US, "%.2f", pitch)}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
                             Slider(value = pitch, onValueChange = { pitch = it; prefs.edit().putFloat("voice_pitch", it).apply() }, valueRange = 0.8f..1.3f)
                         }
                     }
