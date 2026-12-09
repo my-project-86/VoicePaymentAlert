@@ -518,6 +518,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }, 900)
     }
 
+    private fun playSingleTestAudio() {
+        enqueueAnnouncement("500", "PhonePe", "ఫోన్ పే లో", playChime = true, checkDedup = false)
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             ttsReady = true
