@@ -365,7 +365,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             themeMode.value = mode
                             prefs.edit().putString("theme_mode", mode).apply()
                         },
-                        onPlayTest = { playTestBatchDemo() },
+                        onPlayTest = { playSingleTestAudio() },
                         onPlayChimeOnly = { playChimeTone(it) }
                     )
 
@@ -385,7 +385,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         if (!forceMax) return
         try {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_RING).forEach { stream ->
+            listOf(AudioManager.STREAM_ALARM, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_RING).forEach { stream ->
                 val maxVol = am.getStreamMaxVolume(stream)
                 if (am.getStreamVolume(stream) < maxVol) {
                     am.setStreamVolume(stream, maxVol, 0)
@@ -397,7 +397,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun playChimeTone(chimeType: String) {
         if (chimeType == "none") return
-        val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+        val tg = ToneGenerator(AudioManager.STREAM_ALARM, 100)
         when (chimeType) {
             "coin" -> {
                 tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 95)
@@ -484,13 +484,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             engine.setPitch(pitch)
 
             val audioAttrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
             engine.setAudioAttributes(audioAttrs)
 
             val params = Bundle().apply {
-                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_ALARM)
             }
 
             // QUEUE_ADD so multiple rapid alerts (e.g. 2, 3, 1) all speak in sequence without cutting each other
@@ -1240,7 +1240,7 @@ fun HomeScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text("Test Audio", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
-                        Text("Play ₹2, ₹3, ₹1 alert", fontSize = 11.sp, color = palette.textSecondary)
+                        Text("Play ₹500 alert", fontSize = 11.sp, color = palette.textSecondary)
                     }
                 }
 

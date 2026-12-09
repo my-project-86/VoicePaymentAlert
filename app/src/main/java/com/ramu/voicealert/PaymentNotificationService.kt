@@ -92,8 +92,8 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
         if (forceMaxVol) {
             try {
                 val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, maxVol, 0)
+                val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                am.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, 0)
             } catch (_: Exception) {}
         }
 
@@ -106,7 +106,7 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
         tts?.setPitch(pitch)
 
         val speakTask = Runnable {
-            tts?.speak(speech, TextToSpeech.QUEUE_FLUSH, null, "pay_alert")
+            tts?.speak(speech, TextToSpeech.QUEUE_ADD, null, "pay_alert")
             if (repeatCount == 2) {
                 Handler(Looper.getMainLooper()).postDelayed({
                     tts?.speak(speech, TextToSpeech.QUEUE_ADD, null, "pay_alert_2")
@@ -120,7 +120,7 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
                 "soft" -> ToneGenerator.TONE_PROP_BEEP
                 else -> ToneGenerator.TONE_PROP_ACK
             }
-            ToneGenerator(AudioManager.STREAM_MUSIC, 100).startTone(tone, 300)
+            ToneGenerator(AudioManager.STREAM_ALARM, 100).startTone(tone, 300)
             Handler(Looper.getMainLooper()).postDelayed(speakTask, 350)
         } else {
             speakTask.run()
