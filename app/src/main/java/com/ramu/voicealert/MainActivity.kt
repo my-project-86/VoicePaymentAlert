@@ -16,6 +16,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -75,6 +76,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 val DeepRoyalIndigo = Color(0xFF1E1B4B)
@@ -278,71 +281,23 @@ object HumanVoiceHelper {
         val teSource = teluguAppPrefix.trim().ifEmpty { "$cleanApp లో" }
 
         return when (langCode) {
-            "te-IN" -> if (templateMode == "short") {
-                "$amt, జమ అయ్యాయి."
-            } else {
-                "$teSource, $amt, జమ అయ్యాయి."
-            }
-            "hi-IN" -> if (templateMode == "short") {
-                "$amt, प्राप्त हुए।"
-            } else {
-                "$cleanApp पर, $amt, प्राप्त हुए।"
-            }
-            "ta-IN" -> if (templateMode == "short") {
-                "$amt, வரவு வைக்கப்பட்டுள்ளது."
-            } else {
-                "$cleanApp மூலம், $amt, பெறப்பட்டது."
-            }
-            "kn-IN" -> if (templateMode == "short") {
-                "$amt, ಜಮೆಯಾಗಿದೆ."
-            } else {
-                "$cleanApp ಮೂಲಕ, $amt, ಸ್ವೀಕರಿಸಲಾಗಿದೆ."
-            }
-            "ml-IN" -> if (templateMode == "short") {
-                "$amt, ലഭിച്ചു."
-            } else {
-                "$cleanApp വഴി, $amt, ലഭിച്ചു."
-            }
-            "mr-IN" -> if (templateMode == "short") {
-                "$amt, जमा झाले आहेत."
-            } else {
-                "$cleanApp वर, $amt, प्राप्त झाले."
-            }
-            "gu-IN" -> if (templateMode == "short") {
-                "$amt, જમા થયા છે."
-            } else {
-                "$cleanApp પર, $amt, મળ્યા છે."
-            }
-            "pa-IN" -> if (templateMode == "short") {
-                "$amt, ਪ੍ਰਾਪਤ ਹੋਏ ਹਨ।"
-            } else {
-                "$cleanApp ਉੱਤੇ, $amt, ਪ੍ਰਾਪਤ ਹੋਏ।"
-            }
-            "bn-IN" -> if (templateMode == "short") {
-                "$amt, জমা হয়েছে।"
-            } else {
-                "$cleanApp থেকে, $amt, পাওয়া গেছে।"
-            }
-            "or-IN" -> if (templateMode == "short") {
-                "$amt, ଜମା ହୋଇଛି।"
-            } else {
-                "$cleanApp ମାଧ୍ୟମରେ, $amt, ମିଳିଛି।"
-            }
-            "as-IN" -> if (templateMode == "short") {
-                "$amt, জমা হৈছে।"
-            } else {
-                "$cleanApp যোগে, $amt, লাভ কৰা হৈছে।"
-            }
+            "te-IN" -> if (templateMode == "short") "$amt, జమ అయ్యాయి." else "$teSource, $amt, జమ అయ్యాయి."
+            "hi-IN" -> if (templateMode == "short") "$amt, प्राप्त हुए।" else "$cleanApp पर, $amt, प्राप्त हुए।"
+            "ta-IN" -> if (templateMode == "short") "$amt, வரவு வைக்கப்பட்டுள்ளது." else "$cleanApp மூலம், $amt, பெறப்பட்டது."
+            "kn-IN" -> if (templateMode == "short") "$amt, ಜಮೆಯಾಗಿದೆ." else "$cleanApp ಮೂಲಕ, $amt, ಸ್ವೀಕರಿಸಲಾಗಿದೆ."
+            "ml-IN" -> if (templateMode == "short") "$amt, ലഭിച്ചു." else "$cleanApp വഴി, $amt, ലഭിച്ചു."
+            "mr-IN" -> if (templateMode == "short") "$amt, जमा झाले आहेत." else "$cleanApp वर, $amt, प्राप्त झाले."
+            "gu-IN" -> if (templateMode == "short") "$amt, જમા થયા છે." else "$cleanApp પર, $amt, મળ્યા છે."
+            "pa-IN" -> if (templateMode == "short") "$amt, ਪ੍ਰਾਪਤ ਹੋਏ ਹਨ।" else "$cleanApp ਉੱਤੇ, $amt, ਪ੍ਰਾਪਤ ਹੋਏ।"
+            "bn-IN" -> if (templateMode == "short") "$amt, জমা হয়েছে।" else "$cleanApp থেকে, $amt, পাওয়া গেছে।"
+            "or-IN" -> if (templateMode == "short") "$amt, ଜମା ହୋଇଛି।" else "$cleanApp ମାଧ୍ୟମରେ, $amt, ମିଳିଛି।"
+            "as-IN" -> if (templateMode == "short") "$amt, জমা হৈছে।" else "$cleanApp যোগে, $amt, লাভ কৰা হৈছে।"
             "bilingual" -> {
                 val enPart = if (templateMode == "short") "Received $amt." else "Received $amt, on $cleanApp."
                 val tePart = if (templateMode == "short") "${amountPhraseForLang("te-IN", rawAmount)}, జమ అయ్యాయి." else "$teSource, ${amountPhraseForLang("te-IN", rawAmount)}, జమ అయ్యాయి."
                 "$enPart $tePart"
             }
-            else -> if (templateMode == "short") {
-                "Received $amt."
-            } else {
-                "Received $amt, on $cleanApp."
-            }
+            else -> if (templateMode == "short") "Received $amt." else "Received $amt, on $cleanApp."
         }
     }
 }
@@ -351,6 +306,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var lastAnnouncedAmount: Double = -1.0
+    private var lastAnnouncedTimeMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(android.R.style.Theme_DeviceDefault_NoActionBar)
@@ -358,14 +315,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         window.decorView.setBackgroundColor(android.graphics.Color.parseColor("#1E1B4B"))
         super.onCreate(savedInstanceState)
 
-        val preferredEngine = "com.google.android.tts"
-        val hasGoogleTts = try {
-            packageManager.getPackageInfo(preferredEngine, 0)
-            true
-        } catch (_: Exception) {
-            false
-        }
-        tts = if (hasGoogleTts) TextToSpeech(this, this, preferredEngine) else TextToSpeech(this, this)
+        // Use system preferred TTS engine so user's active voice pack works reliably
+        tts = TextToSpeech(this, this)
 
         setContent {
             val prefs = remember { getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE) }
@@ -414,7 +365,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             themeMode.value = mode
                             prefs.edit().putString("theme_mode", mode).apply()
                         },
-                        onPlayTest = { playTestAudio() },
+                        onPlayTest = { playTestBatchDemo() },
                         onPlayChimeOnly = { playChimeTone(it) }
                     )
 
@@ -430,11 +381,23 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun boostVolumesIfEnabled(forceMax: Boolean) {
+        if (!forceMax) return
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_RING).forEach { stream ->
+                val maxVol = am.getStreamMaxVolume(stream)
+                if (am.getStreamVolume(stream) < maxVol) {
+                    am.setStreamVolume(stream, maxVol, 0)
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     private fun playChimeTone(chimeType: String) {
         if (chimeType == "none") return
         val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
-        mainHandler.removeCallbacksAndMessages(null)
-
         when (chimeType) {
             "coin" -> {
                 tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 95)
@@ -466,41 +429,32 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun configureAndSpeak(msg: String, langCode: String, speed: Float, pitch: Float, queueMode: Int, utteranceId: String) {
-        val engine = tts ?: return
-        if (!ttsReady) {
-            Toast.makeText(this, "Voice engine initializing, try again in a second", Toast.LENGTH_SHORT).show()
+    private fun isDuplicateWithinWindow(amount: Double, windowMs: Long = 8000L): Boolean {
+        val now = System.currentTimeMillis()
+        val isDup = (now - lastAnnouncedTimeMs) in 0..windowMs && abs(amount - lastAnnouncedAmount) < 0.01
+        if (!isDup) {
+            lastAnnouncedAmount = amount
+            lastAnnouncedTimeMs = now
+        }
+        return isDup
+    }
+
+    private fun enqueueAnnouncement(
+        rawAmount: String,
+        sourceName: String,
+        teluguPrefix: String,
+        playChime: Boolean = true,
+        checkDedup: Boolean = false
+    ) {
+        val amtDouble = rawAmount.replace(",", "").replace("₹", "").trim().toDoubleOrNull() ?: 0.0
+        if (checkDedup && isDuplicateWithinWindow(amtDouble)) {
             return
         }
 
-        val targetLocale = when (langCode) {
-            "bilingual", "en-IN" -> Locale("en", "IN")
-            else -> Locale.forLanguageTag(langCode)
-        }
-        val langResult = engine.isLanguageAvailable(targetLocale)
-        if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-            engine.language = Locale("en", "IN")
-        } else {
-            engine.language = targetLocale
-        }
-
-        engine.setSpeechRate(speed)
-        engine.setPitch(pitch)
-
-        val audioAttrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-        engine.setAudioAttributes(audioAttrs)
-
-        val params = Bundle().apply {
-            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
-        }
-        engine.speak(msg, queueMode, params, utteranceId)
-    }
-
-    private fun playTestAudio() {
         val prefs = getSharedPreferences("soundbox_prefs", Context.MODE_PRIVATE)
+        val forceMax = prefs.getBoolean("force_max_vol", true)
+        boostVolumesIfEnabled(forceMax)
+
         val langCode = prefs.getString("lang_mode", "te-IN") ?: "te-IN"
         val template = prefs.getString("template_mode", "app") ?: "app"
         val chimeType = prefs.getString("chime_type", "coin") ?: "coin"
@@ -508,29 +462,76 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val pitch = prefs.getFloat("voice_pitch", 1.02f)
         val repeatCount = prefs.getInt("repeat_count", 1)
 
-        val msg = HumanVoiceHelper.buildHumanPhrase(langCode, template, "500", "PhonePe", "ఫోన్ పే లో")
+        val phrase = HumanVoiceHelper.buildHumanPhrase(langCode, template, rawAmount, sourceName, teluguPrefix)
+        val engine = tts
 
-        val speakTask = Runnable {
-            configureAndSpeak(msg, langCode, speed, pitch, TextToSpeech.QUEUE_FLUSH, "test_1")
-            if (repeatCount == 2) {
-                mainHandler.postDelayed({
-                    configureAndSpeak(msg, langCode, speed, pitch, TextToSpeech.QUEUE_ADD, "test_2")
-                }, 2800)
-            }
-        }
-
-        if (chimeType != "none") {
+        if (playChime && chimeType != "none") {
             playChimeTone(chimeType)
-            mainHandler.postDelayed(speakTask, 450)
-        } else {
-            speakTask.run()
         }
+
+        if (engine != null && ttsReady) {
+            val targetLocale = when (langCode) {
+                "bilingual", "en-IN" -> Locale("en", "IN")
+                else -> Locale.forLanguageTag(langCode)
+            }
+            val avail = engine.isLanguageAvailable(targetLocale)
+            if (avail == TextToSpeech.LANG_MISSING_DATA || avail == TextToSpeech.LANG_NOT_SUPPORTED) {
+                engine.language = Locale("en", "IN")
+            } else {
+                engine.language = targetLocale
+            }
+            engine.setSpeechRate(speed)
+            engine.setPitch(pitch)
+
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+            engine.setAudioAttributes(audioAttrs)
+
+            val params = Bundle().apply {
+                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+            }
+
+            // QUEUE_ADD so multiple rapid alerts (e.g. 2, 3, 1) all speak in sequence without cutting each other
+            engine.playSilentUtterance(if (playChime && chimeType != "none") 380L else 120L, TextToSpeech.QUEUE_ADD, UUID.randomUUID().toString())
+            engine.speak(phrase, TextToSpeech.QUEUE_ADD, params, UUID.randomUUID().toString())
+            if (repeatCount == 2) {
+                engine.playSilentUtterance(500L, TextToSpeech.QUEUE_ADD, UUID.randomUUID().toString())
+                engine.speak(phrase, TextToSpeech.QUEUE_ADD, params, UUID.randomUUID().toString())
+            }
+        } else {
+            Toast.makeText(this, "TTS engine not ready yet — check phone Text-to-speech settings", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Tests multiple rapid alerts (2, 3, 1) in sequence + duplicate guard check
+    private fun playTestBatchDemo() {
+        lastAnnouncedAmount = -1.0
+        lastAnnouncedTimeMs = 0L
+        enqueueAnnouncement("2", "PhonePe Gift Card", "ఫోన్ పే గిఫ్ట్ కార్డ్ లో", playChime = true, checkDedup = true)
+        mainHandler.postDelayed({
+            enqueueAnnouncement("3", "PhonePe Gift Card", "ఫోన్ పే గిఫ్ట్ కార్డ్ లో", playChime = false, checkDedup = true)
+        }, 450)
+        mainHandler.postDelayed({
+            enqueueAnnouncement("1", "PhonePe Gift Card", "ఫోన్ పే గిఫ్ట్ కార్డ్ లో", playChime = false, checkDedup = true)
+        }, 900)
     }
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             ttsReady = true
             tts?.language = Locale("te", "IN")
+            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) {}
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) {
+                    mainHandler.post {
+                        Toast.makeText(this@MainActivity, "Voice synthesis error — install language voice pack in TTS settings", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            })
         } else {
             ttsReady = false
         }
@@ -884,7 +885,6 @@ fun SmartAlertMainContainer(
             }
         }
 
-        // Floating Pill Dock Navbar
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1240,7 +1240,7 @@ fun HomeScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text("Test Audio", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = palette.textPrimary)
-                        Text("Play ₹500 alert", fontSize = 11.sp, color = palette.textSecondary)
+                        Text("Play ₹2, ₹3, ₹1 alert", fontSize = 11.sp, color = palette.textSecondary)
                     }
                 }
 
