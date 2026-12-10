@@ -180,7 +180,7 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
         val repeatCount = prefs.getInt("repeat_count", 1)
 
         val amtStr = if (amount % 1.0 == 0.0) amount.toInt().toString() else String.format(Locale.US, "%.2f", amount)
-        val phrase = HumanVoiceHelper.buildHumanPhrase(langCode, template, amtStr, source.displayName, source.teluguPhrase)
+        val phrase = HumanVoiceHelper.buildHumanPhrase(langCode, template, amtStr, source.displayName, "${source.displayName} లో")
 
         val locale = when (langCode) {
             "bilingual", "en-IN" -> Locale("en", "IN")
